@@ -24,6 +24,7 @@ if (!API_KEY || API_KEY === "REPLACE_ME") throw new Error("Set a non-placeholder
 const READY_NONCE = process.env.MLAI_READY_NONCE || null;
 let ready = false;
 const AUTH_FILE = process.env.MLAI_AUTH_FILE || path.join(os.homedir(), ".mlai/bridge-auth.json");
+const AUTH_REJECTED_FILE = path.join(path.dirname(AUTH_FILE), "bridge-auth-rejected.json");
 const PROJECT_FILE = process.env.MLAI_PROJECT_FILE || path.join(os.homedir(), ".mlai/bridge-project-id");
 const CLIENT_VERSION = process.env.MLAI_CLIENT_VERSION || "0.3.40";
 const MAX_LEASES = (() => {
@@ -37,8 +38,13 @@ const INCLUDE_FRONTIER = process.env.MLAI_INCLUDE_FRONTIER === "1";
 // ---------- Shield: client rate limit, in-flight cap, upstream breaker ----------
 // MLAI_RPM_LIMIT: max chat requests per peer per rolling minute (0 disables).
 const RATE_LIMIT_RPM = (() => {
-  const n = Number(process.env.MLAI_RPM_LIMIT);
-  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 60;
+  const raw = process.env.MLAI_RPM_LIMIT;
+  if (raw === undefined) return 60;
+  const value = raw.trim();
+  if (!/^[0-9]+$/.test(value)) throw new Error("MLAI_RPM_LIMIT must be a non-negative integer (0 disables it)");
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) throw new Error("MLAI_RPM_LIMIT must be a safe integer");
+  return n;
 })();
 // MLAI_MAX_INFLIGHT: max simultaneous chat requests; extras fail fast instead of queueing.
 const MAX_INFLIGHT = (() => {
@@ -89,6 +95,7 @@ const DEFAULT_MODELS = [
 
 let catalogModels = [...DEFAULT_MODELS];
 let authState = null;
+let authRejected = null;
 
 function loadAuth() {
   if (process.env.MLAI_TOKEN) {
@@ -122,6 +129,7 @@ function loadAuth() {
 
 function saveAuth(next) {
   authState = next;
+  if (authRejected && authTokenFingerprint(next?.token) !== authRejected.tokenSha256) authRejected = null;
   if (process.env.MLAI_TOKEN) return;
   try {
     fs.mkdirSync(path.dirname(AUTH_FILE), { recursive: true, mode: 0o700 });
@@ -132,6 +140,54 @@ function saveAuth(next) {
   } catch (e) {
     console.error("[mlai-bridge] failed to persist refreshed auth:", e.message);
   }
+}
+
+function authTokenFingerprint(token) {
+  return crypto.createHash("sha256").update(String(token || ""), "utf8").digest("hex");
+}
+
+function loadAuthRejection() {
+  if (!authState?.token) return null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(AUTH_REJECTED_FILE, "utf8"));
+    if (
+      raw?.version !== 1 ||
+      ![401, 403].includes(raw.status) ||
+      !/^[a-f0-9]{64}$/.test(String(raw.tokenSha256 || ""))
+    ) return null;
+    if (authTokenFingerprint(authState.token) !== raw.tokenSha256) return null;
+    return { status: raw.status, tokenSha256: raw.tokenSha256 };
+  } catch {}
+  return null;
+}
+
+function currentAuthRejectedStatus() {
+  if (!authRejected || !authState?.token) return 0;
+  return authTokenFingerprint(authState.token) === authRejected.tokenSha256 ? authRejected.status : 0;
+}
+
+function markAuthRejected(status) {
+  if (![401, 403].includes(status) || !authState?.token) return;
+  const rejection = {
+    version: 1,
+    status,
+    tokenSha256: authTokenFingerprint(authState.token),
+  };
+  authRejected = rejection;
+  let tmp = null;
+  try {
+    fs.mkdirSync(path.dirname(AUTH_REJECTED_FILE), { recursive: true, mode: 0o700 });
+    tmp = AUTH_REJECTED_FILE + ".tmp." + process.pid + "." + crypto.randomBytes(4).toString("hex");
+    fs.writeFileSync(tmp, JSON.stringify(rejection) + "\n", { mode: 0o600, flag: "wx" });
+    fs.chmodSync(tmp, 0o600);
+    fs.renameSync(tmp, AUTH_REJECTED_FILE);
+  } catch (e) {
+    if (tmp) {
+      try { fs.unlinkSync(tmp); } catch {}
+    }
+    console.error("[mlai-bridge] could not persist device-token rejection:", e.message);
+  }
+  console.error("[mlai-bridge] issuer rejected the device token; chat calls are blocked until authorization is resolved");
 }
 
 function loadOrCreateProjectUuid() {
@@ -149,6 +205,10 @@ function loadOrCreateProjectUuid() {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 authState = loadAuth();
+authRejected = loadAuthRejection();
+if (authRejected) {
+  console.error("[mlai-bridge] the current device token was previously rejected; chat calls are blocked until authorization is resolved");
+}
 const PROJECT_UUID = UUID_RE.test(String(authState?.projectId || "")) ? authState.projectId : loadOrCreateProjectUuid();
 
 function mlaiHeaders(token) {
@@ -384,6 +444,17 @@ function noteUpstreamFailure() {
 // Returns true when the request slot was taken (caller must decrement inFlight).
 function shieldAdmit(req, res) {
   const now = Date.now();
+  const rejectedStatus = currentAuthRejectedStatus();
+  if (rejectedStatus) {
+    sendJson(res, rejectedStatus, {
+      error: {
+        message: "ML AI rejected this device token; resolve account access before retrying",
+        code: "device_auth_rejected",
+        type: "authentication_error",
+      },
+    });
+    return false;
+  }
   if (breaker.openUntil > now) {
     sendJson(res, 503, { error: { message: "Upstream is cooling down; retry shortly", code: "upstream_cooldown", type: "api_error" } }, { "Retry-After": String(Math.ceil((breaker.openUntil - now) / 1000)) });
     return false;
@@ -410,6 +481,13 @@ async function acquireLease(baseModel, effort = "high", stale = null) {
   if (!authState?.token) {
     const err = new Error("ML AI Code device token not found");
     err.status = 401;
+    throw err;
+  }
+  const rejectedStatus = currentAuthRejectedStatus();
+  if (rejectedStatus) {
+    const err = new Error("ML AI rejected this device token; resolve account access before retrying");
+    err.status = rejectedStatus;
+    err.code = "device_auth_rejected";
     throw err;
   }
 
@@ -470,7 +548,12 @@ async function acquireLease(baseModel, effort = "high", stale = null) {
     if (!res.ok) {
       const err = new Error(`ML AI start failed (HTTP ${res.status})`);
       err.status = res.status >= 400 && res.status < 500 ? res.status : 502;
-      err.code = "start_failed";
+      if ([401, 403].includes(res.status)) {
+        err.code = "device_auth_rejected";
+        markAuthRejected(res.status);
+      } else {
+        err.code = "start_failed";
+      }
       throw err;
     }
     const plainOk = gw && gw.protocol === "http:" && gw.origin === TRUSTED_BASE && isLoopbackUrl(gw);
@@ -675,7 +758,9 @@ async function handleChatCompletions(req, res) {
       try { await resp.body?.cancel(); } catch {}
       const status = [401, 403, 404].includes(resp.status) ? 502 : resp.status;
       if (status === 429 || status >= 500) noteUpstreamFailure();
-      return sendJson(res, status, { error: { message: `Upstream request failed (HTTP ${resp.status})`, type: "upstream_error" } });
+      const retryAfter = safeRetryAfter(resp.headers.get("retry-after"));
+      const headers = retryAfter ? { "Retry-After": retryAfter } : {};
+      return sendJson(res, status, { error: { message: `Upstream request failed (HTTP ${resp.status})`, type: "upstream_error" } }, headers);
     }
     breaker.failures = 0;
 
@@ -758,7 +843,8 @@ async function handleChatCompletions(req, res) {
     const status = Number(e?.status) || 502;
     console.error(`[mlai-bridge] error (${status}): ${e.code || "bridge_error"}`);
     if (!res.headersSent) {
-      sendJson(res, status, { error: { message: e.code ? e.message : "Bridge error", code: e.code || "bridge_error", type: "api_error" } });
+      const type = e.code === "device_auth_rejected" ? "authentication_error" : "api_error";
+      sendJson(res, status, { error: { message: e.code ? e.message : "Bridge error", code: e.code || "bridge_error", type } });
     } else if (!res.writableEnded) {
       res.write(`data: ${JSON.stringify({ error: { message: "Stream interrupted" } })}\n\ndata: [DONE]\n\n`);
       res.end();
@@ -769,7 +855,16 @@ async function handleChatCompletions(req, res) {
   }
 }
 
+function safeRetryAfter(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.length > 128 || raw.includes("\r") || raw.includes("\n")) return null;
+  if (/^[0-9]+$/.test(raw)) return Number.isSafeInteger(Number(raw)) ? raw : null;
+  const timestamp = Date.parse(raw);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toUTCString() : null;
+}
+
 async function handleRequest(req, res) {
+
   const url = new URL(req.url || "/", "http://127.0.0.1");
 
   if (req.method === "GET" && (url.pathname === "/health" || url.pathname === "/")) {

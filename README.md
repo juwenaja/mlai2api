@@ -102,7 +102,7 @@ Gunakan ID yang benar-benar muncul di `GET /v1/models`; `pixis` hanya contoh. Re
 
 ## Perisai bawaan
 
-Bridge membatasi laju secara bawaan untuk menjaga akunmu:
+Batas bawaan ini mengendalikan laju request yang masuk ke proses bridge. Nilainya bukan kebijakan resmi ML.AI dan tidak menjamin akun bebas dari pembatasan:
 
 - `MLAI_RPM_LIMIT`: batas request per peer, sliding window 60 detik (default 60, `0` mematikan)
 - `MLAI_MAX_INFLIGHT`: batas request serentak (default 8)

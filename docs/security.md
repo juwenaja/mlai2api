@@ -14,6 +14,9 @@
 - **Breaker**: `MLAI_BREAKER_THRESHOLD` (default 3) kegagalan upstream beruntun — HTTP 429/5xx, sesi start rusak, timeout, atau error transport — membuka sirkuit selama `MLAI_BREAKER_COOLDOWN_MS` (default 60 detik). Selama terbuka, panggilan gagal cepat `503` `upstream_cooldown` tanpa menyentuh code.ml.ai; satu keberhasilan atau berakhirnya cooldown menutupnya lagi. Penolakan lokal (kapasitas penuh, body salah) dan kegagalan 4xx validasi klien tidak menghitung breaker.
 - Keempat variabel diteruskan apa adanya ke proses bridge saat di-set di lingkungan konektor; `MLAI_*` lain tetap dilucuti. Ini pembatas laju lokal, bukan jaminan kuota akun di penyedia.
 
++- Jika endpoint start mengembalikan `401` atau `403`, bridge memblokir chat untuk token perangkat itu dan menyimpan fingerprint SHA-256 (bukan token) ke `bridge-auth-rejected.json` di folder yang sama dengan berkas auth. Blokir tetap berlaku setelah bridge dimulai ulang. Setelah akses akun dipulihkan, lakukan login melalui alur resmi untuk memasang token yang valid. Ini menghentikan percobaan berulang, bukan melewati pembatasan akun.
+- Header `Retry-After` upstream yang valid diteruskan ke klien untuk membantu mereka menunggu sebelum mencoba lagi.
+
 ## Login dan akun
 
 - PKCE S256: `verifier` acak 32 byte, `state` acak 24 byte. Listener callback hanya di `127.0.0.1`, memeriksa path dan state, dan menerima satu callback valid. Pesan di browser hanya menyatakan kode diterima, bukan login sukses.

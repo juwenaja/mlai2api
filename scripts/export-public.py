@@ -26,7 +26,8 @@ PUBLIC_FILES = (
 )
 EMAIL = re.compile(r'(?<![\w.%+-])[\w.%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b', re.ASCII)
 HOME_PATH = re.compile(r'(?:/(?:home|Users)/|[A-Za-z]:[\\/]Users[\\/])[A-Za-z0-9_.-]+', re.I)
-TOKEN = re.compile(r'(?<![\w-])(?:mlaid_[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{8,}|eyJ[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{7,})(?![\w-])')
+TOKEN = re.compile(r"mlaid_[A-Za-z0-9._~+/=-]+|eyJ[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{7,}")
+TOKEN_PLACEHOLDERS = frozenset({"mlaid_unknown"})
 PRIVATE_KEY = re.compile(r'-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----')
 
 
@@ -34,7 +35,8 @@ def inspect_text(name, text, deny):
     for index, line in enumerate(text.splitlines(), 1):
         domains = [m.group().rsplit('@', 1)[-1].lower() for m in EMAIL.finditer(line)]
         real_email = any(d not in {'example.com', 'example.net', 'example.org'} and not d.endswith(('.invalid', '.example', '.test')) for d in domains)
-        if real_email or HOME_PATH.search(line) or TOKEN.search(line) or PRIVATE_KEY.search(line) or any(term in line.casefold() for term in deny):
+        device_token = any(match.group(0) not in TOKEN_PLACEHOLDERS for match in TOKEN.finditer(line))
+        if real_email or HOME_PATH.search(line) or device_token or PRIVATE_KEY.search(line) or any(term in line.casefold() for term in deny):
             raise ValueError('Private-data check: %s:%s (value withheld)' % (name, index))
 
 

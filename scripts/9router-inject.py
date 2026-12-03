@@ -20,6 +20,7 @@ Rules:
 
 import argparse
 import datetime
+import ipaddress
 import json
 import os
 import re
@@ -53,6 +54,33 @@ def parse_json(text, what):
 
 def norm(url):
     return str(url or "").strip().rstrip("/")
+
+
+def validate_base_url(value):
+    raw = str(value or "").strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        raise argparse.ArgumentTypeError("--base-url must be a URL without whitespace")
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+        parsed.port
+    except ValueError:
+        raise argparse.ArgumentTypeError("invalid --base-url")
+    host = parsed.hostname
+    if parsed.scheme not in ("http", "https") or not host:
+        raise argparse.ArgumentTypeError("--base-url must use HTTP(S) and include a host")
+    if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        raise argparse.ArgumentTypeError("--base-url must not include credentials, query or fragment")
+    path = parsed.path.rstrip("/")
+    if path != "/v1" and not path.endswith("/v1"):
+        raise argparse.ArgumentTypeError("--base-url path must end with /v1")
+    if parsed.scheme == "http":
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            raise argparse.ArgumentTypeError("plain HTTP --base-url needs a numeric loopback/private host")
+        if not (address.is_loopback or address.is_private):
+            raise argparse.ArgumentTypeError("public plain HTTP --base-url is refused; use HTTPS")
+    return raw.rstrip("/")
 
 
 def open_db(path):
@@ -169,7 +197,7 @@ def main(argv=None):
     ap.add_argument("--db", required=True)
     ap.add_argument("--prefix", required=True)
     ap.add_argument("--name", required=True)
-    ap.add_argument("--base-url", required=True)
+    ap.add_argument("--base-url", required=True, type=validate_base_url)
     ap.add_argument("--env-file", help="read API_KEY from this env file")
     ap.add_argument("--api-key", help="bridge API key (overrides --env-file)")
     ap.add_argument("--connection-id", help="exact existing connection to update")
