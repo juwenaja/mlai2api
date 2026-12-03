@@ -122,7 +122,7 @@ class LegacySqlite(unittest.TestCase):
         self.assertFalse(missing.exists())
 
     def test_device_token_refused(self):
-        rc = inject.main(["--db", str(self.db), "--prefix", "x", "--name", "n", "--base-url", URL, "--api-key", "mlaid_x"])
+        rc = inject.main(["--db", str(self.db), "--prefix", "x", "--name", "n", "--base-url", URL, "--api-key", "mlaid_unknown"])
         self.assertEqual(rc, 1)
 
 

@@ -68,8 +68,11 @@ class ConnectorBase(unittest.TestCase):
         return e
 
     def start(self, *args, env=None):
+        mode_args = list(args)
+        if "--mode" not in mode_args:
+            mode_args = ["--mode", "router"] + mode_args
         argv = [sys.executable, "-B", CONNECT, "--router-url", self.router.url, "--state-dir", str(self.state),
-                "--port", str(self.bridge_port)] + list(args)
+                "--port", str(self.bridge_port)] + mode_args
         p = Proc(argv, env or self.env())
         self.procs.append(p)
         return p

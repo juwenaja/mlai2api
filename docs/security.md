@@ -1,36 +1,42 @@
-# Keamanan
+# Security
 
-## Apa yang dilindungi
+[English](security.md) | [Bahasa Indonesia](security.id.md)
 
-- `GET /health` di bridge hanya menjawab `{"status":"ok"}` (liveness). `/ready`, `/v1/models`, dan `/v1/chat/completions` membutuhkan key bridge; perbandingan key memakai panjang byte dan `timingSafeEqual`.
-- Bridge menolak start tanpa `API_KEY` non-placeholder. Saat dijalankan lewat konektor, bridge hanya bind ke `127.0.0.1` (ditambah satu alamat privat numerik jika kamu memintanya), dan konektor menghapus `BIND_HOSTS`, `HOST`, serta `PORT` dari lingkungan child. Bridge yang dijalankan langsung menerima `BIND_HOSTS`/`HOST`; jangan pernah mengisinya dengan `0.0.0.0`, dan jangan mengekspos port ke internet atau tunnel publik.
-- Device token ML AI hanya dikirim ke server penerbit yang dipin (`MLAI_BASE`, default `https://code.ml.ai`). Permintaan berkredensial tidak mengikuti redirect dan tidak lewat proxy HTTP bawaan.
+## Controls
 
-## Perisai (shield)
+- `GET /health` returns `{"status":"ok"}` as a liveness check. `/ready`, `/v1/models`, and `/v1/chat/completions` require the bridge key. Key comparison uses byte lengths and `timingSafeEqual`.
+- The bridge refuses to start without a non-placeholder `API_KEY`. When launched by the connector, it binds to `127.0.0.1` and optionally to one numeric private address that you requested. The connector strips `BIND_HOSTS`, `HOST`, and `PORT` from the child environment. A bridge launched directly accepts `BIND_HOSTS` and `HOST`; do not set them to `0.0.0.0` or expose the port to the public internet.
+- The device token is sent only to the configured issuer, pinned by `MLAI_BASE` (default `https://code.ml.ai`). Credentialed requests do not follow redirects or use ambient HTTP proxy settings.
 
-- `POST /v1/chat/completions` melewati tiga gerbang sebelum menyentuh penyedia: circuit breaker, kapasitas in-flight, lalu batas RPM per peer. `GET /v1/models`, `/ready`, dan `/health` tidak dihitung.
-- **RPM**: `MLAI_RPM_LIMIT` (default 60/menit, `0` mematikan) per alamat peer langsung — klien di balik satu reverse proxy berbagi kuota peer yang sama; `X-Forwarded-For` tidak dipercaya. Kelebihan dijawab `429` + `Retry-After`.
-- **In-flight**: `MLAI_MAX_INFLIGHT` (default 8). Penuh → `503` `bridge_busy` + `Retry-After`, tanpa antre.
-- **Breaker**: `MLAI_BREAKER_THRESHOLD` (default 3) kegagalan upstream beruntun — HTTP 429/5xx, sesi start rusak, timeout, atau error transport — membuka sirkuit selama `MLAI_BREAKER_COOLDOWN_MS` (default 60 detik). Selama terbuka, panggilan gagal cepat `503` `upstream_cooldown` tanpa menyentuh code.ml.ai; satu keberhasilan atau berakhirnya cooldown menutupnya lagi. Penolakan lokal (kapasitas penuh, body salah) dan kegagalan 4xx validasi klien tidak menghitung breaker.
-- Keempat variabel diteruskan apa adanya ke proses bridge saat di-set di lingkungan konektor; `MLAI_*` lain tetap dilucuti. Ini pembatas laju lokal, bukan jaminan kuota akun di penyedia.
+## Local request limits
 
-+- Jika endpoint start mengembalikan `401` atau `403`, bridge memblokir chat untuk token perangkat itu dan menyimpan fingerprint SHA-256 (bukan token) ke `bridge-auth-rejected.json` di folder yang sama dengan berkas auth. Blokir tetap berlaku setelah bridge dimulai ulang. Setelah akses akun dipulihkan, lakukan login melalui alur resmi untuk memasang token yang valid. Ini menghentikan percobaan berulang, bukan melewati pembatasan akun.
-- Header `Retry-After` upstream yang valid diteruskan ke klien untuk membantu mereka menunggu sebelum mencoba lagi.
+- `POST /v1/chat/completions` passes through the circuit breaker, in-flight limit, and per-peer request limit before contacting the issuer. `GET /v1/models`, `/ready`, and `/health` are not counted.
+- **RPM:** `MLAI_RPM_LIMIT` defaults to 60 requests per rolling minute for each direct peer. Set it to `0` to disable the limit. Clients behind one reverse proxy share its peer bucket; the bridge does not trust `X-Forwarded-For`. Excess requests receive `429` with `Retry-After`. A negative, fractional, or unsafe integer value stops bridge startup.
+- **In-flight:** `MLAI_MAX_INFLIGHT` defaults to 8 simultaneous chat requests. The bridge does not queue excess requests. It returns `503 bridge_busy` with `Retry-After`.
+- **Circuit breaker:** `MLAI_BREAKER_THRESHOLD` defaults to 3 consecutive upstream failures. HTTP 429/5xx, malformed start sessions, timeouts, and transport errors open the circuit for `MLAI_BREAKER_COOLDOWN_MS`, which defaults to 60 seconds. While open, the bridge returns `503 upstream_cooldown` without contacting the issuer. A successful request or an expired cooldown closes it. Local capacity errors, malformed client bodies, and client validation errors do not count.
+- The connector forwards these four shield settings when they are set in its environment. Other `MLAI_*` variables are stripped. These are local traffic controls, not provider quota limits or a guarantee against account restrictions.
+- Valid upstream `Retry-After` headers are passed back to the client.
 
-## Login dan akun
+## Rejected device tokens
 
-- PKCE S256: `verifier` acak 32 byte, `state` acak 24 byte. Listener callback hanya di `127.0.0.1`, memeriksa path dan state, dan menerima satu callback valid. Pesan di browser hanya menyatakan kode diterima, bukan login sukses.
-- Token baru diperiksa dengan `whoami` **sebelum** dipasang. Hasil whoami tidak dicetak oleh alur otomatis. Setiap pergantian akun memakai project ID baru dalam berkas auth yang sama.
-- Callback lewat SSH: gunakan `ssh -L 127.0.0.1:PORT:127.0.0.1:PORT` dan `--callback-port PORT`; jangan membuka port callback di firewall.
-- Password akun tidak melewati konektor. Tidak ada otomasi password atau OTP.
+If the issuer returns `401` or `403` from the session start endpoint, the bridge blocks further chat requests using that device token. It writes a SHA-256 fingerprint, not the token, to `bridge-auth-rejected.json` beside the auth file. The block remains after a restart when the marker was saved. If marker persistence fails, the bridge still blocks the current process and logs the write failure.
 
-## Kunci dan berkas
+Resolve account access through the official ML.AI flow before installing a valid replacement token. This guard stops repeated requests; it does not bypass provider restrictions.
 
-- Key bridge (`bridge-api-key`) dibuat acak 32 byte, tersimpan 0600 di state dan **tidak pernah dicetak**; hanya lokasinya. Satu key untuk satu instalasi; hapus berkasnya untuk membuat ulang (klien harus diperbarui).
-- Gunakan state terpisah (`--state-dir`) untuk akun ML AI yang berbeda, dan jangan menukar berkas antar akun.
-- Cabut akses perangkat lewat dashboard penyedia jika token tidak dipakai lagi. Jangan menempelkan token, key, URL persetujuan, atau hasil whoami ke issue publik atau chat.
-- Di POSIX, direktori state harus dimiliki pengguna saat ini dan bermode 0700; konektor menolak mode yang lebih terbuka. Di Windows, state harus berada di bawah profil pengguna yang sudah di-resolve; konektor menolak reparse point/symlink pada direktori state dan berkas auth, key, serta lock. Konektor tidak memeriksa atau mengubah ACL Windows dan tidak mendeteksi profil yang diarahkan ke jaringan. Atur ACL profil agar akses state terbatas pada akun yang semestinya.
+## Login and account state
 
-## Klien cloud
+- PKCE uses a random 32-byte `verifier` and 24-byte `state`. The callback listener binds only to `127.0.0.1`, checks the path and state, and accepts one valid callback. The browser page confirms receipt of a code, not that login succeeded.
+- The connector verifies a new token with `whoami` before installing it. Automated output does not print the account identity. Each account uses a distinct project ID in the auth file.
+- For an SSH callback, forward the loopback port with `ssh -L 127.0.0.1:PORT:127.0.0.1:PORT` and pass the same value with `--callback-port`. Do not open the callback port in a firewall.
+- The connector does not handle account passwords or automate OTP entry.
 
-Klien yang berjalan di server orang lain tidak dapat menjangkau `127.0.0.1` milikmu. Jangan menggeser bind ke publik atau menempelkan key bridge ke layanan cloud agar "terhubung". Pakai klien lokal, atau tunnel privat yang kamu kendalikan penuh.
+## Keys and state files
+
+- The bridge key contains 32 random bytes. The connector stores it in `bridge-api-key` with POSIX mode `0600` and prints only the path. Remove the file to generate a replacement; clients must then be updated.
+- Use a separate `--state-dir` for each authorized account. Do not copy state files between accounts.
+- Revoke unused device sessions through the provider controls. Never post tokens, keys, approval URLs, or `whoami` output in a public issue or chat.
+- On POSIX, the state directory must belong to the current user and use mode `0700`; the connector rejects broader permissions. On Windows, state must be under the resolved user profile, and the connector rejects reparse points or symlinks for the state directory, auth file, bridge key, and lock. It does not inspect or change Windows ACLs and does not detect profiles redirected to network storage. Set the profile ACLs to restrict access.
+
+## Cloud clients
+
+A client on another server cannot reach your `127.0.0.1`. Do not bind the bridge publicly or send its key to an unrelated cloud service. Use a local client or a private tunnel that you control.

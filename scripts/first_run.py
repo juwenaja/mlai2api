@@ -7,8 +7,8 @@ first_run.py - first-run helper: make sure a suitable Node exists, then call con
   python3 scripts/first_run.py --check             # read-only inspection
 
 Modes (never switched silently):
-  --mode router   (default) attach to a 9Router that is already running; never installs it
-  --mode direct   serve the raw OpenAI-compatible API only; makes no 9Router request at all
+  --mode direct   (default) serve the local OpenAI-compatible API; makes no 9Router request
+  --mode router   register with a 9Router that is already running; never installs it
 
 Connector flags (--no-open, --callback-port, --router-url, ...) pass through unchanged.
 """

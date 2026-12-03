@@ -10,9 +10,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_FILES = (
-    '.gitignore', 'LICENSE', 'README.md', 'docs/oauth-flow.md', 'docs/protocol.md',
+    '.gitignore', 'LICENSE', 'README.md', 'README.id.md', 'docs/oauth-flow.md', 'docs/oauth-flow.id.md',
+    'docs/protocol.md', 'docs/protocol.id.md',
     'docs/publishing.md', 'docs/troubleshooting.md', 'docs/ubuntu-service.md',
-    'docs/clients.md', 'docs/windows.md', 'docs/security.md',
+    'docs/publishing.id.md', 'docs/troubleshooting.id.md', 'docs/ubuntu-service.id.md',
+    'docs/clients.md', 'docs/clients.id.md', 'docs/windows.md', 'docs/windows.id.md',
+    'docs/security.md', 'docs/security.id.md',
     'examples/opencode-v1.json', 'examples/opencode-v2.json',
     'references/catalog.json', 'systemd/env.example', 'systemd/mlai-gateway-bridge.service',
     'scripts/export-public.py',

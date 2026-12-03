@@ -1,24 +1,31 @@
 @echo off
 setlocal DisableDelayedExpansion
 rem Penyiapan pertama di Windows (native, bukan lewat subsistem Linux). Python dan Node dipasang lewat winget hanya dengan persetujuanmu.
-rem Opsi tetap: tanpa argumen (menu), --direct, --router, --check [--direct ^| --router], --help.
+rem Tanpa argumen, launcher langsung menjalankan mode direct. Gunakan --router untuk 9Router yang sudah berjalan.
 
 set "ACTION=run"
-set "MODE=router"
+set "MODE=direct"
 set "INTERACTIVE=0"
-if "%~1"=="" goto :menu
+if "%~1"=="" (
+  set "INTERACTIVE=1"
+  goto :args_ok
+)
 if /i "%~1"=="--help" goto :help
 if /i "%~1"=="-h" goto :help
 if /i "%~1"=="--direct" (
   set "MODE=direct"
   goto :args_ok_one
 )
-if /i "%~1"=="--router" goto :args_ok_one
+if /i "%~1"=="--router" (
+  set "MODE=router"
+  goto :args_ok_one
+)
 if /i "%~1"=="--check" (
   set "ACTION=check"
   if "%~2"=="" goto :args_ok
   if /i "%~2"=="--direct" set "MODE=direct"
   if /i "%~2"=="--direct" goto :args_ok_two
+  if /i "%~2"=="--router" set "MODE=router"
   if /i "%~2"=="--router" goto :args_ok_two
 )
 goto :bad_args
@@ -30,27 +37,6 @@ goto :args_ok
 :args_ok_two
 if not "%~3"=="" goto :bad_args
 goto :args_ok
-
-:menu
-set "INTERACTIVE=1"
-echo ML AI bridge - penyiapan pertama
-echo   1 = router  : daftarkan ke 9Router yang SUDAH berjalan di komputer ini
-echo   2 = direct  : API OpenAI-compatible lokal saja, tanpa 9Router
-echo   3 = check   : periksa saja, tanpa memasang atau menulis apa pun
-echo   X = batal
-choice /C 123X /N /M "Pilih [1/2/3/X]: "
-set "PICK=%ERRORLEVEL%"
-if "%PICK%"=="1" goto :args_ok
-if "%PICK%"=="2" (
-  set "MODE=direct"
-  goto :args_ok
-)
-if "%PICK%"=="3" (
-  set "ACTION=check"
-  goto :args_ok
-)
-echo Dibatalkan. Tidak ada yang diubah.
-exit /b 1
 
 :args_ok
 set "ARCH_OK=0"
@@ -87,7 +73,10 @@ goto :launched
 "%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --mode direct
 :launched
 set "RC=%ERRORLEVEL%"
-if "%RC%"=="0" exit /b 0
+if "%RC%"=="0" (
+  if "%INTERACTIVE%"=="1" pause
+  exit /b 0
+)
 echo.
 echo Penyiapan berhenti dengan kode %RC%.
 if "%INTERACTIVE%"=="1" pause
@@ -158,8 +147,8 @@ exit /b 2
 :help
 echo Penggunaan: setup-windows.bat [--direct ^| --router ^| --check [--direct ^| --router] ^| --help]
 echo.
-echo   tanpa argumen  menu: 1=router, 2=direct, 3=check
-echo   --router       daftarkan ke 9Router yang sudah berjalan ^(default^)
+echo   tanpa argumen  mulai API lokal Direct; tidak menghubungi 9Router
+echo   --router       daftarkan ke 9Router yang sudah berjalan
 echo   --direct       API OpenAI-compatible lokal saja, tanpa 9Router
 echo   --check        periksa saja; tidak memasang, menulis, atau membuka browser
 echo Python dan Node dipasang lewat winget hanya setelah kamu setuju. 9Router tidak pernah dipasang oleh skrip ini.

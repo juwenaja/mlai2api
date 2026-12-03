@@ -21,8 +21,8 @@ Penggunaan: bash setup.sh [opsi]
 Skrip ini hanya memastikan runtime (Python 3.8+, Node 18+), lalu memanggil konektor.
 Skrip ini TIDAK memasang atau menjalankan 9Router.
 
-  --mode router      (default) daftarkan ke 9Router yang SUDAH berjalan; gagal jika tidak ada
-  --mode direct      API OpenAI-compatible lokal saja; tidak menghubungi 9Router sama sekali
+  --mode direct      (default) mulai API lokal; tidak menghubungi 9Router
+  --mode router      daftarkan ke 9Router yang SUDAH berjalan; gagal jika tidak ada
   --check            hanya memeriksa dan menampilkan rencana; tidak mengunduh atau menulis apa pun
   --yes              setuju memasang runtime yang tercantum; BUKAN persetujuan login akun
   --no-open          jangan buka browser; cetak AUTH_URL (untuk SSH, pakai bersama --callback-port)

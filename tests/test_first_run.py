@@ -358,7 +358,7 @@ class RouterMode(OrchBase, unittest.TestCase):
     def test_check_is_read_only_and_reports_absent_router_with_direct_hint(self):
         port = support.free_port()
         first_run.NODE_FOR_TEST = None
-        rc = self.go("--check", "--router-url", "http://127.0.0.1:%d" % port, transport=lambda u: 1 / 0)
+        rc = self.go("--mode", "router", "--check", "--router-url", "http://127.0.0.1:%d" % port, transport=lambda u: 1 / 0)
         self.assertEqual(rc, 0, self.out.getvalue())
         self.assertFalse(self.root.exists())
         self.assertEqual(self.calls, [])
@@ -367,7 +367,7 @@ class RouterMode(OrchBase, unittest.TestCase):
     def test_absent_router_fails_before_node_download_or_oauth(self):
         port = support.free_port()
         first_run.NODE_FOR_TEST = None
-        rc = self.go("--yes", "--router-url", "http://127.0.0.1:%d" % port, transport=lambda u: 1 / 0)
+        rc = self.go("--mode", "router", "--yes", "--router-url", "http://127.0.0.1:%d" % port, transport=lambda u: 1 / 0)
         self.assertEqual(rc, 1)
         self.assertIn("--mode direct", self.out.getvalue())
         self.assertEqual(self.calls, [])
@@ -376,7 +376,7 @@ class RouterMode(OrchBase, unittest.TestCase):
     def test_unrecognized_listener_fails_and_stays_alive(self):
         port = fake_dashboard(self, {})
         self.fake_tools = {"node": "/fake/node"}
-        rc = self.go("--yes", "--router-url", "http://127.0.0.1:%d" % port)
+        rc = self.go("--mode", "router", "--yes", "--router-url", "http://127.0.0.1:%d" % port)
         self.assertEqual(rc, 1)
         self.assertEqual(self.calls, [])
         self.assertFalse(self.root.exists())
@@ -386,7 +386,7 @@ class RouterMode(OrchBase, unittest.TestCase):
         port = fake_dashboard(self)
         first_run.NODE_FOR_TEST = (18, 20, 0)
         self.fake_tools = {"node": "/fake/node"}
-        rc = self.go("--yes", "--router-url", "http://127.0.0.1:%d" % port, transport=lambda u: 1 / 0)
+        rc = self.go("--mode", "router", "--yes", "--router-url", "http://127.0.0.1:%d" % port, transport=lambda u: 1 / 0)
         self.assertEqual(rc, 0, self.out.getvalue())
         self.assertEqual(self.calls, [{"node_bin": "/fake/node"}])
         self.assertFalse(self.root.exists())
@@ -395,7 +395,7 @@ class RouterMode(OrchBase, unittest.TestCase):
         port = fake_dashboard(self)
         self.fake_tools = {"node": "/fake/node"}
         with mock.patch.object(first_run.sys, "stdin", io.StringIO("")):
-            rc = self.go("--router-url", "http://127.0.0.1:%d" % port)
+            rc = self.go("--mode", "router", "--router-url", "http://127.0.0.1:%d" % port)
         self.assertEqual(rc, 1)
         self.assertEqual(self.calls, [])
 
@@ -553,7 +553,10 @@ class WindowsLauncherStatic(unittest.TestCase):
         self.assertFalse([l for l in check_block.split("\r\n") if l.lower().startswith("winget")])
         self.assertIn("--mode direct", self.text)
         self.assertIn("--mode router", self.text)
-        self.assertIn("choice /C 123X", self.text)
+        self.assertIn('set "MODE=direct"', self.text)
+        self.assertNotIn("choice /C 123X", self.text)
+        self.assertNotIn("\r\n:menu\r\n", self.text)
+        self.assertIn('default="direct"', (support.SCRIPTS / "connect.py").read_text())
         for flag in ("--direct", "--router", "--check", "--help"):
             self.assertIn(flag, self.text)
 
@@ -612,7 +615,10 @@ class PublicDocsAndSamples(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("exp", support.SCRIPTS / "export-public.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        for name in ("docs/clients.md", "docs/windows.md", "docs/security.md", "examples/opencode-v1.json",
+        for name in ("README.id.md", "docs/clients.md", "docs/clients.id.md", "docs/windows.md", "docs/windows.id.md",
+                     "docs/security.md", "docs/security.id.md", "docs/oauth-flow.id.md", "docs/protocol.id.md",
+                     "docs/publishing.id.md", "docs/troubleshooting.id.md", "docs/ubuntu-service.id.md",
+                     "examples/opencode-v1.json",
                      "examples/opencode-v2.json", "setup.sh", "setup-windows.bat", "scripts/first_run.py",
                      "tests/test_first_run.py"):
             self.assertIn(name, mod.PUBLIC_FILES)

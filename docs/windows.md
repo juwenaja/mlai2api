@@ -1,37 +1,59 @@
-# Windows native
+# Native Windows setup
 
-Alur ini berjalan langsung di Windows 10/11 (x64 atau ARM64), **tanpa WSL**. Status: disiapkan dan dicek lewat uji statis dan adapter tiruan; belum diuji pada Windows sungguhan oleh pembuat. Laporkan perbedaan perilaku dengan tenang dan tanpa menempelkan token.
+[English](windows.md) | [Bahasa Indonesia](windows.id.md)
 
-## Langkah
+The launcher runs on Windows 10 or 11 for x64 and ARM64, without WSL. The current launcher changes have received a static review; maintainers have not verified them on a native Windows machine.
 
-1. Ekstrak ZIP ke folder sendiri (bukan langsung dari dalam ZIP; sebaiknya bukan folder jaringan, karena konektor tidak mendeteksi redirect UNC).
-2. Klik dua kali `setup-windows.bat`, atau jalankan dari terminal di folder itu. Menu tanpa argumen: `1` router, `2` direct, `3` check, `X` batal. Opsi tetap: `--direct`, `--router`, `--check [--direct|--router]`, `--help`. Opsi lain ditolak dengan kode 2.
-3. `--check` hanya melaporkan; tidak memasang, tidak membuat state, tidak membuka browser.
-4. Jika Python 3.8+ atau Node 18+ belum ada, launcher menawarkan satu per satu (kamu memilih untuk masing-masing):
-   `winget install --id Python.Python.3.13 --exact --source winget` dan/atau `winget install --id OpenJS.NodeJS.LTS --exact --source winget`.
-   Windows dapat meminta UAC sendiri. Tanpa winget, launcher menampilkan https://www.python.org/downloads/windows/ dan https://nodejs.org/. Setelah pemasangan, jika runtime belum terdeteksi di jendela yang sama, buka terminal baru dan jalankan lagi. Tidak ada restart paksa.
-5. Browser default Windows membuka halaman persetujuan ML AI; pilih akun dan klik **Approve** sendiri. Jika tidak terbuka, salin `AUTH_URL`.
+## Start the bridge
 
-Mode **direct** paling mudah: tidak butuh 9Router. Mode **router** membutuhkan 9Router milikmu yang **sudah berjalan** di Windows (mis. `http://127.0.0.1:20128`); launcher tidak memasang atau menjalankannya. Port lain: `py -3 scripts\connect.py --mode router --router-url http://127.0.0.1:PORT`. Mode direct dengan flag lain: `py -3 scripts\connect.py --mode direct --port 8091`.
+Double-click `setup-windows.bat`, or run it from Command Prompt or PowerShell in the extracted project directory:
 
-## Mencoba API (PowerShell kedua)
+```powershell
+.\setup-windows.bat
+```
 
-Jalankan di jendela PowerShell lain saat bridge masih hidup:
+With no arguments, the launcher starts Direct mode. It opens the system default browser during the first login and waits for you to approve the ML AI request. Later runs reuse the saved session. Press `Ctrl+C` to stop the foreground bridge.
+
+Use `--router` only when your own 9Router instance is already running. For example:
+
+```powershell
+.\setup-windows.bat --router
+```
+
+The launcher never installs, starts, stops, or restarts 9Router. If the dashboard is unavailable, router mode stops with an error; it does not fall back to Direct.
+
+To inspect prerequisites without installing runtimes, opening a browser, or writing state:
+
+```powershell
+.\setup-windows.bat --check
+```
+
+`--check --router` also checks the local router dashboard. The supported options are `--direct`, `--router`, `--check [--direct|--router]`, and `--help`.
+
+## Runtime installation
+
+The project has no pip or npm package dependencies, but it requires Python 3.8 or later and Node.js 18 or later. If a runtime is missing, the launcher offers to install it through `winget` and waits for your confirmation. `winget` is used only for Python and Node.js. If it is unavailable or the runtime is not detected after installation, install it from [python.org](https://www.python.org/downloads/windows/) or [nodejs.org](https://nodejs.org/), open a new terminal, and rerun the launcher. The project does not use WSL or change Windows services.
+
+## Verify the local API
+
+Keep the bridge running in its original window. In a second PowerShell window, load the local key, list available models, then choose one of the returned IDs before sending a chat request:
 
 ```powershell
 $env:MLAI_BRIDGE_API_KEY = (Get-Content -Raw (Join-Path $HOME '.mlai\bridge-api-key')).Trim()
 $headers = @{ Authorization = "Bearer $env:MLAI_BRIDGE_API_KEY" }
 $models = (Invoke-RestMethod 'http://127.0.0.1:8091/v1/models' -Headers $headers).data
 $models | Select-Object -ExpandProperty id
-$body = @{ model = $models[0].id; messages = @(@{role='user';content='Balas OK.'}) } | ConvertTo-Json -Depth 8
+$modelId = Read-Host 'Enter a model ID from the list above'
+$body = @{ model = $modelId; messages = @(@{ role = 'user'; content = 'Reply with OK.' }) } | ConvertTo-Json -Depth 8
 (Invoke-RestMethod 'http://127.0.0.1:8091/v1/chat/completions' -Method Post -Headers $headers -ContentType 'application/json' -Body $body).choices[0].message.content
 ```
 
-Permintaan chat dapat memakai kredit. `$models[0]` hanyalah model pertama yang dilaporkan bridge. Jika `model` dikosongkan, bridge memakai default katalog (`pixis-opus`), yang belum tentu sama dengan id pertama; sebut model secara eksplisit.
+The chat request may consume account credits or usage allowance. A successful startup or model listing does not prove that inference works.
 
-## Keamanan dan batas
+## State and Windows permissions
 
-- State (`bridge-auth.json`, `bridge-api-key`) disimpan di `~/.mlai` dalam profil pengguna. Konektor menolak state di luar profil yang sudah di-resolve dan menolak reparse point/symlink pada direktori state serta berkas auth, key, dan lock. Windows tidak menerapkan mode `chmod` seperti POSIX; konektor tidak membaca atau mengubah ACL. Ia juga tidak mendeteksi profil yang diarahkan atau disinkronkan ke storage jaringan, jadi pastikan ACL efektif profilmu membatasi akses dan jangan gunakan lokasi bersama/jaringan.
-- Konektor memakai kunci berkas (`msvcrt`) agar hanya satu instance memakai state yang sama.
-- Bridge hanya bind ke `127.0.0.1` secara default. Menghentikan bridge: `Ctrl+C` (konektor mengirim Ctrl+Break ke bridge).
-- Launcher tidak memakai PowerShell, tidak mengubah kebijakan eksekusi, tidak memasang paket npm global, dan tidak mengubah layanan Windows.
+- Auth state and the bridge key are stored under `%USERPROFILE%\.mlai`. The connector requires the resolved state path to be inside the user profile and rejects reparse points or symlinks for the state directory, auth file, bridge key, and lock file.
+- The connector does not inspect or change Windows ACLs. These path checks do not guarantee that files are private. Protect the user profile with appropriate Windows permissions, and avoid shared or network locations. Redirected or synchronized profiles are not detected.
+- The connector uses a file lock to prevent two instances from using the same state concurrently.
+- The bridge binds to `127.0.0.1` by default. When stopped with `Ctrl+C`, the connector signals its bridge child process to exit.
+- The launcher does not use PowerShell internally, change execution policy, or install global npm packages.

@@ -1,90 +1,77 @@
 # mlai2api
 
+[English](README.md) | [Bahasa Indonesia](README.id.md)
+
 ![API](https://img.shields.io/badge/API-OpenAI%20Chat%20Completions-blue)
 ![Auth](https://img.shields.io/badge/Auth-PKCE%20S256-green)
-![Mode](https://img.shields.io/badge/Mode-direct%20%7C%209Router-informational)
+![Default mode](https://img.shields.io/badge/Default%20mode-direct-informational)
 ![Runtime](https://img.shields.io/badge/Runtime-Python%203.8%2B%20%7C%20Node.js%2018%2B-lightgrey)
-![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Ubuntu%20%7C%20Windows-lightgrey)
-![Tested](https://img.shields.io/badge/Tested%20with-OpenCode%20%C2%B7%20T3%20Code%20%C2%B7%20Hermes-success)
+![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Ubuntu%20%7C%20Windows-lightgrey)
 
-mlai2api menjembatani akun ML AI Code ke klien lokal lewat API OpenAI-compatible. Login memakai PKCE di browser default, lalu bridge berjalan di komputermu. Butuh Python 3.8+ dan Node.js 18+, tanpa paket pip atau npm.
+mlai2api connects an ML AI Code device session to local clients through an OpenAI-compatible Chat Completions API. It completes PKCE sign-in in your default browser, keeps the device token on the bridge host, and serves the API on loopback by default.
 
-> ⚠️ **Risk Notice:** This community project uses an ML AI Code subscription/OAuth session through a local proxy or router. ML.AI's published [Terms of Service](https://code.ml.ai/terms) do not explicitly approve this proxy/router use. The terms prohibit attempts to bypass plan limits and allow account suspension or blocking for violations. Account access may be restricted or suspended if ML.AI considers this use a violation. Use at your own risk.
+> ⚠️ **Risk Notice:** This community project uses an ML AI Code subscription/OAuth session through a local proxy or router. The published [ML.AI Terms of Service](https://code.ml.ai/terms) do not explicitly approve this use and prohibit attempts to bypass plan limits. Account access may be restricted, suspended, or blocked. Use at your own risk.
 
-Akses model, syarat langganan, kredit, dan batas penggunaan mengikuti akun yang menyetujui login. Bridge tidak menambah akses atau melewati batas paket.
+Model access, plan terms, credits, and usage limits remain those of the account that approves the login. The bridge does not add access or bypass plan limits.
 
-## Sebelum mulai
+## Requirements
 
-Pastikan akunmu bisa masuk di [code.ml.ai](https://code.ml.ai) dan punya akses ke model yang dituju. Setup membuka halaman persetujuan di akun itu; kalau login akun gagal, bridge tidak akan berjalan.
+- Python 3.8 or later
+- Node.js 18 or later
+- macOS, Ubuntu, or Windows 10/11 on x64 or ARM64
+- An ML AI Code account with access to the requested model
 
-Persyaratan:
+The bridge has no pip or npm package dependencies. If Python or Node.js is missing, setup offers supported installation steps and waits for your approval.
 
-- Python 3.8 atau lebih baru
-- Node.js 18 atau lebih baru
-- macOS, Ubuntu, atau Windows 10/11 x64/ARM64
-- Akun ML AI Code dengan akses ke model tujuan
-
-## Cara kerja
-
-```text
-Mode direct
-Klien -- key bridge --> bridge lokal (127.0.0.1:8091) -- token perangkat --> ML AI Code
-
-Mode 9Router
-Klien -- key klien 9Router --> 9Router aktif -- key bridge --> bridge lokal --> ML AI Code
-```
-
-Token perangkat ML AI tersimpan di host bridge (`~/.mlai`). Klien dan dashboard 9Router hanya memegang key masing-masing. Password dashboard 9Router dipakai untuk administrasi dashboard, bukan inference.
-
-## Pilih mode
+## Choose a mode
 
 | | Direct | 9Router |
 |---|---|---|
-| Koneksi ke 9Router | Tidak. Bridge tidak mengirim request ke 9Router. | Ya. 9Router harus sudah berjalan. |
-| Base URL klien | `http://127.0.0.1:8091/v1` | URL 9Router, biasanya `http://127.0.0.1:20128/v1` |
-| ID model klien | ID dari `GET /v1/models`, misalnya `pixis` jika tersedia | Nama model terdaftar, misalnya `ml/pixis` jika tersedia |
-| Key klien | Key bridge di `~/.mlai/bridge-api-key` | Key klien dari dashboard 9Router |
-| Setup | Menjalankan API lokal | Mendaftarkan provider, koneksi, dan model melalui API dashboard |
+| Default | Yes | No |
+| 9Router connection | None. Direct mode does not contact 9Router. | Registers with a 9Router dashboard that is already running. |
+| Client base URL | `http://127.0.0.1:8091/v1` | Your 9Router URL, commonly `http://127.0.0.1:20128/v1` |
+| Client model ID | An ID returned by `GET /v1/models`, such as `pixis` if available | A registered name such as `ml/pixis` if available |
+| Client key | Bridge key at `~/.mlai/bridge-api-key` | Client key from the 9Router dashboard |
 
-Setup tidak memasang, menjalankan, menghentikan, atau merestart 9Router, dan tidak berpindah ke mode direct secara otomatis. Jika dashboard 9Router tidak tersedia, mode router berhenti dengan petunjuk.
+Running setup without a mode starts Direct. Use the router option only when your 9Router instance is running. Setup never installs, starts, stops, or restarts 9Router. If router registration fails, setup stops and reports the error. It does not switch modes.
 
-## Setup
+## Quick start
 
-### macOS atau Ubuntu
+### macOS and Ubuntu
 
 ```sh
-bash setup.sh --mode direct   # API lokal tanpa 9Router
-bash setup.sh --mode router   # hubungkan ke 9Router yang sudah berjalan
-bash setup.sh --check         # cek persyaratan tanpa memasang runtime atau menulis state
+bash setup.sh
 ```
+
+This starts Direct mode. To register with an existing 9Router instance, run `bash setup.sh --mode router`. Add `--check` to inspect requirements without installing runtimes or writing state.
 
 ### Windows
 
 ```powershell
-.\setup-windows.bat --check --direct
-.\setup-windows.bat --direct
-.\setup-windows.bat --router   # jalankan 9Router sendiri terlebih dahulu
+.\setup-windows.bat
 ```
 
-Windows memakai launcher native tanpa WSL; jalur ini belum diuji langsung pada Windows asli. Lihat [panduan Windows dan contoh PowerShell](docs/windows.md).
+This starts Direct mode in native Windows. To use an existing 9Router instance, run `setup-windows.bat --router`. Add `--check` to inspect requirements.
 
-### Login pertama
+```powershell
+.\setup-windows.bat --router
+.\setup-windows.bat --check
+```
 
-1. Setup memeriksa Python dan Node.js. Pemasangan runtime selalu meminta persetujuan terlebih dahulu.
-2. Browser default membuka halaman persetujuan ML AI. Masuk ke akun yang benar dan setujui permintaan sendiri. Jika browser tidak terbuka, salin `AUTH_URL` dari terminal ke browser.
-3. Bridge memverifikasi akun, lalu menyimpan token perangkat di `~/.mlai`.
-4. Bridge berjalan di foreground; `Ctrl+C` menghentikannya. Run berikutnya memakai login tersimpan. Gunakan `--login` untuk meminta persetujuan baru.
+Setup requests approval before installing Python or Node.js. The first run opens the ML AI approval page in your default browser. Sign in to the intended account and approve the request yourself. If the browser does not open, copy `AUTH_URL` from the waiting terminal into a browser.
 
-`API ready` berarti bridge direct sudah mendengarkan request; `9Router ready` berarti registrasi provider selesai. Keduanya belum membuktikan inference berhasil. Ambil daftar model, lalu kirim satu request chat untuk memverifikasi.
+After approval, the connector verifies the account and starts the bridge in the foreground. Press `Ctrl+C` to stop it. Later runs reuse the stored login; pass `--login` when a fresh authorization is required.
 
-## API direct
+`API ready` means the Direct bridge is listening. `9Router ready` means provider registration completed. Neither message proves that inference works. Query the model list and send one chat request to verify the account and model.
 
-| Method | Endpoint | Kegunaan |
+## Direct API
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/v1/models` | Melihat ID model yang tersedia |
-| `POST` | `/v1/chat/completions` | Mengirim chat dan menerima JSON atau SSE |
+| `GET` | `/v1/models` | List available model IDs |
+| `POST` | `/v1/chat/completions` | Send a chat request as JSON or SSE |
 
-Tool calling dan input gambar bergantung pada dukungan model. Bridge tidak menyediakan `/v1/responses`, Anthropic `/v1/messages`, atau embeddings.
+The bridge does not provide `/v1/responses`, Anthropic `/v1/messages`, or embeddings. Tool calling, image input, and streaming depend on model support.
 
 ```sh
 export MLAI_BRIDGE_API_KEY="$(cat "$HOME/.mlai/bridge-api-key")"
@@ -94,97 +81,79 @@ curl --fail --silent --show-error http://127.0.0.1:8091/v1/models \
 
 curl --fail --silent --show-error http://127.0.0.1:8091/v1/chat/completions \
   -H "Authorization: Bearer $MLAI_BRIDGE_API_KEY" \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"pixis","messages":[{"role":"user","content":"Balas OK."}]}'
+  -H "Content-Type: application/json" \
+  --data-binary '{"model":"pixis","messages":[{"role":"user","content":"Reply with OK."}]}'
 ```
 
-Gunakan ID yang benar-benar muncul di `GET /v1/models`; `pixis` hanya contoh. Request chat dapat memakai kuota atau kredit akun ML AI.
+Use a model ID returned by `GET /v1/models`. `pixis` is an example and may not be available to every account. Chat requests may consume account credits or usage allowance.
 
-## Perisai bawaan
+## 9Router mode
 
-Batas bawaan ini mengendalikan laju request yang masuk ke proses bridge. Nilainya bukan kebijakan resmi ML.AI dan tidak menjamin akun bebas dari pembatasan:
-
-- `MLAI_RPM_LIMIT`: batas request per peer, sliding window 60 detik (default 60, `0` mematikan)
-- `MLAI_MAX_INFLIGHT`: batas request serentak (default 8)
-- `MLAI_BREAKER_THRESHOLD` dan `MLAI_BREAKER_COOLDOWN_MS`: circuit breaker yang membuka setelah 3 kegagalan upstream beruntun dan menahan request selama 60 detik
-
-Kelebihan dijawab `429` atau `503` dengan `Retry-After`, tanpa menyentuh code.ml.ai. Detail di [docs/security.md](docs/security.md).
-
-## Integrasi 9Router
-
-Jalankan 9Router sendiri sebelum memulai konektor. Konektor memeriksa dashboard API, lalu mendaftarkan provider OpenAI-compatible beserta koneksi dan model. Setup normal tidak mengedit database SQLite 9Router.
+Start your own 9Router instance before running the connector:
 
 ```sh
-python3 scripts/connect.py --mode router --router-url http://127.0.0.1:PORT
+python3 scripts/connect.py --mode router --router-url http://127.0.0.1:20128
 ```
 
-Gunakan key klien 9Router pada aplikasi yang memanggil 9Router. Key bridge disimpan di koneksi 9Router; token perangkat ML AI tetap di host bridge. Registrasi mengikuti [API 9Router v0.5.123](https://github.com/decolua/9router/tree/v0.5.123/src/app/api). Jika dashboard tidak tersedia atau registrasi gagal, konektor berhenti dan menampilkan masalahnya.
+The connector registers an OpenAI-compatible provider, connection, and models through the dashboard API. The 9Router client uses its own client key and a model ID such as `ml/pixis`. The bridge device token stays on the bridge host; 9Router receives a separate bridge API key. The dashboard password is for administration and is not an inference key.
 
-## Login Ubuntu tanpa desktop
+## Local rate controls
 
-Teruskan port callback lewat SSH dari laptop, dan biarkan sesi SSH terbuka selama proses persetujuan. Token disimpan di host Ubuntu.
+The bridge applies local limits to requests reaching the process. These settings do not know ML.AI account thresholds and do not guarantee that an account will avoid restrictions.
 
-Di laptop:
+- `MLAI_RPM_LIMIT`: requests per direct peer in a rolling 60-second window; default `60`, and `0` disables the limit
+- `MLAI_MAX_INFLIGHT`: concurrent chat requests; default `8`
+- `MLAI_BREAKER_THRESHOLD` and `MLAI_BREAKER_COOLDOWN_MS`: open the upstream circuit after three consecutive failures for 60 seconds by default
+
+Invalid `MLAI_RPM_LIMIT` values stop startup. Local overload returns `429` or `503` with `Retry-After`. See [Security](docs/security.md) for the exact behavior.
+
+## Ubuntu without a desktop
+
+Forward the callback port over SSH and keep the tunnel open while approving the login.
+
+On the laptop:
 
 ```sh
 ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8765:127.0.0.1:8765 bridge-host
 ```
 
-Di sesi Ubuntu:
+On Ubuntu:
 
 ```sh
-bash setup.sh --mode direct --no-open --callback-port 8765
+bash setup.sh --no-open --callback-port 8765
 ```
 
-Buka `AUTH_URL` di laptop dan setujui login. Jika port `8765` sudah dipakai, ganti port pada kedua perintah. Untuk layanan tanpa prompt, gunakan `--reuse-auth`; lihat [panduan systemd Ubuntu](docs/ubuntu-service.md).
+Open `AUTH_URL` on the laptop and approve the login. Use the same callback port in both commands. For a persistent systemd user service, see [Ubuntu service setup](docs/ubuntu-service.md).
 
-## Container dan klien jarak jauh
+## Client configuration
 
-Bridge hanya bind ke loopback secara default. `127.0.0.1` di dalam container menunjuk ke container itu sendiri, bukan host. Jika container di mesin yang sama perlu mengakses bridge, bind ke alamat privat host yang dapat dijangkau container dan iklankan alamat itu ke 9Router:
+OpenAI-compatible clients use the Direct base URL, a Bearer bridge key, and a model ID from `GET /v1/models`. UI provider names may add a prefix that is not sent to the bridge. Examples for OpenCode 1.x and 2.x are in `examples/`; client-specific notes are in [Client configuration](docs/clients.md). Paradev and T3 Code UI flows are documented as unverified.
 
-```sh
-python3 scripts/connect.py --mode router \
-  --bind-host 172.17.0.1 \
-  --bridge-url http://172.17.0.1:8091/v1
-```
+## Security
 
-Gunakan contoh ini hanya jika alamat tersebut memang milik host bridge dan dapat dijangkau dari container. Jangan bind ke semua antarmuka atau mengekspos bridge ke internet publik. Untuk klien cloud, baca [Keamanan](docs/security.md).
+- The bridge binds to `127.0.0.1` by default. Do not expose it on a public interface.
+- The bridge key, device token, 9Router client key, and dashboard password are separate credentials.
+- Keep the `~/.mlai` state directory private. On Windows, the connector does not inspect or change filesystem ACLs; protect the user profile with the permissions appropriate for your machine.
+- Do not paste device tokens, bridge keys, passwords, approval URLs, or callback URLs into chat or public issues.
+- Revoke unused device sessions through the provider account controls.
 
-## Klien
+See [Security](docs/security.md), [OAuth flow](docs/oauth-flow.md), and [HTTP protocol](docs/protocol.md).
 
-Bridge diuji bersama OpenCode, T3 Code, dan Hermes. Contoh `opencode.json` untuk OpenCode 1.x dan 2.x tersedia di `examples/`; langkah per klien ada di [panduan klien](docs/clients.md).
+## Testing status
 
-Klien OpenAI-compatible lain bekerja dengan base URL `/v1`, header `Authorization: Bearer <key>`, dan model dari `GET /v1/models`. Label provider/model di UI klien dapat memiliki prefix yang tidak dikirim ke bridge.
+On the preceding revision, 114 automated tests passed with no skips using a simulated ML AI issuer and 9Router dashboard. They did not use live credentials or prove live inference. This update changes launcher defaults and documentation; the suite has not been rerun for these changes. The current Windows launcher changes have received a static review, but have not been verified on native Windows. The Paradev and T3 Code UI flows have not been tested directly.
 
-## Keamanan dan state akun
+## Documentation
 
-- Key bridge berbeda dari token perangkat ML AI, key klien 9Router, dan password dashboard.
-- Bridge bind ke `127.0.0.1` secara default. Batasi akses tambahan pada jaringan privat yang kamu kendalikan.
-- Jaga direktori state `~/.mlai`. Di Windows, konektor tidak mengatur atau memeriksa ACL filesystem; amankan izin profil pengguna secara terpisah.
-- Jangan tempel token perangkat, key bridge, password dashboard, URL persetujuan, atau URL callback ke chat maupun issue publik.
-- Cabut sesi perangkat yang tidak dipakai lagi melalui kontrol akun penyedia.
-
-Baca [Keamanan](docs/security.md) dan [Alur OAuth](docs/oauth-flow.md) untuk detailnya.
-
-## Dokumentasi
-
-- [Windows dan contoh PowerShell](docs/windows.md)
-- [Konfigurasi klien](docs/clients.md)
-- [Keamanan](docs/security.md)
-- [Alur OAuth](docs/oauth-flow.md)
-- [Referensi HTTP](docs/protocol.md)
-- [Layanan systemd Ubuntu](docs/ubuntu-service.md)
+- [Windows setup and PowerShell examples](docs/windows.md)
+- [Client configuration](docs/clients.md)
+- [Security](docs/security.md)
+- [OAuth flow](docs/oauth-flow.md)
+- [HTTP protocol](docs/protocol.md)
+- [Ubuntu systemd service](docs/ubuntu-service.md)
 - [Troubleshooting](docs/troubleshooting.md)
-- [Paket source publik](docs/publishing.md)
+- [Source distribution and publishing](docs/publishing.md)
 
-## Tes
+## License
 
-```sh
-python3 -B -m unittest discover -s tests -v
-```
-
-Suite memakai issuer dan dashboard sintetis. Suite tidak login ke akun ML AI atau mengirim request inference live.
-
-## Lisensi
-
-[MIT](LICENSE). Bebas dipakai, dimodifikasi, dan didistribusikan ulang.
+[MIT](LICENSE).

@@ -1,35 +1,43 @@
-# Menghubungkan klien
+# Client configuration
 
-Semua klien di bawah memakai Chat Completions. Hanya `/v1/models` dan `/v1/chat/completions` yang disediakan; **tidak** ada `/v1/responses`, Anthropic `/v1/messages`, atau embeddings. Tool calling, gambar, dan SSE hanya bekerja pada model yang mendukungnya. Konfigurasi selalu di sisi klien; skrip ini tidak menulis konfigurasi aplikasi apa pun.
+[English](clients.md) | [Bahasa Indonesia](clients.id.md)
 
-| | langsung ke bridge (`--mode direct`) | lewat 9Router (`--mode router`) |
+All integrations use the Chat Completions API. The bridge exposes only `/v1/models` and `/v1/chat/completions`; it does not provide `/v1/responses`, Anthropic `/v1/messages`, or embeddings. Tool calling, image input, and SSE depend on model support. Configure each client yourself. The connector does not edit client configuration files.
+
+| | Direct to bridge (`--mode direct`) | Through 9Router (`--mode router`) |
 |---|---|---|
-| Base URL | `http://127.0.0.1:8091/v1` | `http://127.0.0.1:20128/v1` (alamat 9Router milikmu) |
-| Kunci | key bridge dari `~/.mlai/bridge-api-key` | key klien 9Router (dashboard, API Keys) |
-| Model | `pixis` (hanya jika ada di `/v1/models`) | `ml/pixis` |
+| Base URL | `http://127.0.0.1:8091/v1` | `http://127.0.0.1:20128/v1`, or your 9Router URL |
+| Key | Bridge key at `~/.mlai/bridge-api-key` | Client key from the 9Router dashboard |
+| Model | An ID listed by `/v1/models`, for example `pixis` if available | Registered model name, for example `ml/pixis` if available |
 
-Klien OpenAI-compatible lain: base URL `/v1`, header `Authorization: Bearer <key>`, model dari daftar. Klien cloud tidak dapat menjangkau loopback; lihat [keamanan](security.md).
+Other OpenAI-compatible clients need the `/v1` base URL, an `Authorization: Bearer <key>` header, and a model ID from the bridge. Cloud clients cannot reach your loopback address. See [Security](security.md).
 
 ## OpenCode
 
-Cek versi: `opencode --version`. Pilih **satu** contoh sesuai versi dan **jangan** menggabungkan keduanya:
+Check the installed version with `opencode --version`. Use one configuration example that matches the version. Do not merge both files:
 
-- OpenCode 2.x: [`examples/opencode-v2.json`](../examples/opencode-v2.json)
-- OpenCode 1.x: [`examples/opencode-v1.json`](../examples/opencode-v1.json)
+- OpenCode 2.x: [`opencode-v2.json`](../examples/opencode-v2.json)
+- OpenCode 1.x: [`opencode-v1.json`](../examples/opencode-v1.json)
 
-Gabungkan isinya ke `opencode.json` proyekmu tanpa menimpa isi yang ada. Atur key di lingkungan yang menjalankan OpenCode (nama variabel mengacu ke key **bridge lokal**):
+Merge the selected example into your project `opencode.json` without replacing unrelated settings. Provide the bridge key to the process that runs OpenCode:
 
 ```sh
 export MLAI_BRIDGE_API_KEY="$(cat "$HOME/.mlai/bridge-api-key")"
-opencode run --model mlai/pixis 'Balas OK.'
+opencode run --model mlai/pixis "Reply OK."
 ```
 
-Atau pilih model lewat picker. `mlai/pixis` adalah id provider + model di OpenCode; nama yang dikirim ke bridge hanya `pixis`. Gunakan model yang benar-benar tercantum di `/v1/models`. Lewat 9Router: ganti `baseURL` ke `http://127.0.0.1:20128/v1`, ganti variabel lingkungan ke key klien 9Router, dan beri nama model `ml/pixis` (`--model mlai/ml/pixis`). Sumber: https://opencode.ai/docs/providers/ dan untuk 1.x https://github.com/anomalyco/opencode/blob/v1.14.19/packages/web/src/content/docs/providers.mdx .
+You can also select a model in the picker. `mlai/pixis` is the provider name plus the model in OpenCode; the model sent to the bridge is only `pixis`. Use an ID returned by `/v1/models`.
+
+For 9Router, set the client base URL to `http://127.0.0.1:20128/v1`, provide the 9Router client key, and use the registered model name such as `ml/pixis`. In OpenCode, the full model name may be `mlai/ml/pixis`.
+
+OpenCode documentation: [Providers](https://opencode.ai/docs/providers/). The 1.x example follows the [v1.14.19 provider documentation](https://github.com/anomalyco/opencode/blob/v1.14.19/packages/web/src/content/docs/providers.mdx). The examples are configuration references; they do not establish that every OpenCode UI path has been tested live.
 
 ## Paradev
 
-Dokumentasi: https://docs.paradev.com/agent-integration dan https://docs.paradev.com/providers . Jalur yang masuk akal: jalankan **OpenCode di terminal** workspace Paradev yang berada di mesin yang sama dengan bridge, dengan konfigurasi dan variabel lingkungan di atas (bersyarat; belum diuji langsung). Penyedia Anthropic bawaan Paradev bukan endpoint OpenAI Chat Completions, jadi tidak dapat diarahkan ke bridge ini. Tidak ada pengaturan native yang diada-adakan di sini.
+Paradev documentation: [Agent integration](https://docs.paradev.com/agent-integration) and [Providers](https://docs.paradev.com/providers). The documented route is to run OpenCode in the Paradev workspace terminal on the same machine as the bridge, then use the OpenCode configuration above. This route is conditional and has not been tested directly in Paradev. Paradev's built-in Anthropic provider does not use the OpenAI Chat Completions API exposed by this bridge.
 
 ## T3 Code
 
-Panduan resmi: https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-opencode.md . Di Settings > Providers > OpenCode pakai OpenCode versi yang disyaratkan panduan (1.14.19+ atau 2.0.18+; sebaiknya 2.x yang cocok dengan contoh). Kolom OpenCode Server URL bawaan **dibiarkan kosong**; itu alamat server OpenCode, **bukan** URL `/v1` bridge. Model dikonfigurasi di mesin yang menjalankan OpenCode (contoh di atas), dan key diberikan lewat lingkungan proses/instance OpenCode itu. Segarkan status provider/daftar model lalu pilih modelnya. Alur UI ini belum diuji langsung.
+T3 Code documentation: [Using OpenCode as a provider](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-opencode.md). In Settings > Providers > OpenCode, use a version supported by that guide, such as OpenCode 1.14.19 or later, or a compatible 2.x release.
+
+Leave the OpenCode Server URL field empty unless you run an OpenCode server. That field is for the OpenCode server, not the bridge `/v1` URL. Configure the model on the machine that runs OpenCode and provide the key to that process. Refresh the provider status or model list before selecting a model. This UI flow has not been tested directly.

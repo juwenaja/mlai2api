@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-connect.py - connect an ML AI device login to a local 9Router through the bridge.
+connect.py - start the local ML AI OpenAI-compatible bridge.
 
-Runs on the machine that hosts 9Router and the Node bridge. First run: preflight the
-9Router dashboard API, log in (browser PKCE), verify the account, start the bridge as a
-child process, register the node/connection/models over the dashboard API, then stay in
-the foreground until Ctrl+C or SIGTERM. Later runs reuse stored auth.
+Direct mode is the default and does not contact 9Router. Use --mode router to register
+the bridge with a 9Router instance that is already running. First run uses PKCE in the
+default browser, verifies the account, starts the bridge, and stays in the foreground
+until Ctrl+C or SIGTERM. Later runs reuse stored auth.
 
-  python3 scripts/connect.py                       # first run or interactive reuse
+  python3 scripts/connect.py                       # direct mode, first run or reuse
+  python3 scripts/connect.py --mode router         # register with a running 9Router
   python3 scripts/connect.py --no-open --callback-port 8765   # headless over SSH
   python3 scripts/connect.py --reuse-auth          # unattended (systemd --user)
 """
@@ -131,9 +132,9 @@ def validate_bridge_url(value):
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(description="Connect an ML AI login to 9Router via the local bridge")
-    ap.add_argument("--mode", choices=("router", "direct"), default="router",
-                    help="router: register in a running 9Router; direct: serve the raw OpenAI-compatible API only")
+    ap = argparse.ArgumentParser(description="Start a local ML AI OpenAI-compatible bridge")
+    ap.add_argument("--mode", choices=("router", "direct"), default="direct",
+                    help="direct (default): local API only; router: register with a running 9Router")
     ap.add_argument("--router-url", default="http://127.0.0.1:20128")
     ap.add_argument("--prefix", type=prefix_arg, default="ml")
     ap.add_argument("--port", type=port_arg(1), default=8091)
@@ -316,7 +317,7 @@ def resolve_auth(args, state, base):
 
 
 def run(args, *, node_bin=None):
-    direct = getattr(args, "mode", "router") == "direct"
+    direct = getattr(args, "mode", "direct") == "direct"
     if args.reuse_auth and not (Path(args.state_dir).expanduser() / "bridge-auth.json").exists():
         raise ConnectError("--reuse-auth needs an existing auth file; run without it first")
     base = raw_oauth.trusted_base()
