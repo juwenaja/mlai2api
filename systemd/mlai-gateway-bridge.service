@@ -1,0 +1,17 @@
+[Unit]
+Description=ML AI bridge for 9Router
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/mlai2api
+EnvironmentFile=-%h/.config/mlai2api/router.env
+ExecStart=/usr/bin/python3 %h/.local/share/mlai2api/scripts/connect.py --reuse-auth
+UMask=0077
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
