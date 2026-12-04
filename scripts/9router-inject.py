@@ -8,7 +8,7 @@ a database, never touches other accounts, and refuses ambiguous situations witho
 
 Usage:
   python3 9router-inject.py --db FILE --prefix ml --name "ML AI Code" \
-    --base-url http://127.0.0.1:8091/v1 (--api-key KEY | --env-file FILE) \
+    --base-url http://127.0.0.1:18021/v1 (--api-key KEY | --env-file FILE) \
     [--connection-id ID] [--email ADDR] [--default-model ID] [--strategy NAME] [--dry-run]
 
 Rules:

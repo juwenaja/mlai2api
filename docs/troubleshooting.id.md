@@ -18,11 +18,12 @@
 
 ## Mode Direct dan 9Router
 
-- **Mode Direct harusnya tidak menghubungi 9Router.** Jalankan launcher tanpa opsi mode atau gunakan `--mode direct`. Klien Direct memakai `http://127.0.0.1:8091/v1`, key bridge di `~/.mlai/bridge-api-key`, dan ID model dari `GET /v1/models`.
+- **Mode Direct harusnya tidak menghubungi 9Router.** Jalankan launcher tanpa opsi mode atau gunakan `--mode direct`. Klien Direct memakai `http://127.0.0.1:18021/v1`, key bridge di `~/.mlai/bridge-api-key`, dan ID model dari `GET /v1/models`.
 - **Konektor mengatakan 9Router tidak berjalan.** Mode router memerlukan dashboard 9Router milik Anda yang sudah aktif di `--router-url`. Jalankan dan kelola instance 9Router Anda sendiri. Konektor tidak memasang, memulai, menghentikan, atau merestart-nya dan tidak berpindah otomatis ke Direct.
 - **Alamat digunakan proses lain.** Hentikan proses milik Anda atau pilih URL router lain. Konektor tidak menghentikan proses yang tidak dikenal.
 - **Dashboard menolak autentikasi.** Pastikan `--router-url` mengarah ke dashboard, bukan endpoint inference. Gunakan kredensial dashboard melalui prompt lokal atau pengaturan environment yang didukung. Jangan gunakan password dashboard sebagai key inference.
 - **Provider atau koneksi bentrok dengan entri yang ada.** Pilih `--prefix` yang berbeda. Konektor tidak mengaktifkan kembali koneksi yang dinonaktifkan operator. Jika setup terputus, jalankan ulang dengan URL router, prefix, dan direktori state yang sama.
+- **Port bridge sudah digunakan.** Port default adalah `18021`; startup memeriksa alamat bind yang diminta lalu berhenti jika port terpakai. Hentikan hanya proses milik Anda, atau pilih port lain dengan `python3 scripts/connect.py --mode direct --port 18022`. Di Windows, gunakan `py -3 scripts/connect.py --mode direct --port 18022`. Pada mode router, berikan `--port` yang sama; konektor menyusun URL bridge default berdasarkan port tersebut.
 - **Model terlihat, tetapi chat gagal pada mode router.** Pastikan 9Router dapat menjangkau `--bridge-url`. Alamat `127.0.0.1` di container merujuk ke container, bukan host. Setelah itu, periksa akses model dan status akun melalui penyedia. Daftar model saja tidak membuktikan inference berhasil.
 
 ## API, batas request, dan state

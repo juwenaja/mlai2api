@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# switch-account.sh - legacy wrapper: verify a token file and install it as the bridge login.
+# switch-account.sh - verify a token file and install it as the bridge login.
 #
 # Usage:
 #   ./switch-account.sh <token.json>
@@ -10,7 +10,7 @@
 # project ID. Does not restart anything and never deletes the source (local or remote).
 # Restart your own bridge service afterwards.
 #
-# Env: AUTH_DIR (default ~/.mlai), MLAI_BASE
+# Env: AUTH_DIR (default ~/.mlai), MLAI_BASE, MLAI_EXPECTED_EMAIL
 
 set -euo pipefail
 umask 077
@@ -44,5 +44,9 @@ if [ "${2:-}" = "--remote" ]; then
 fi
 
 echo "[2/2] verifying and installing"
-python3 -B "$HERE/mlai-login.py" --import-token "$CANDIDATE" --out "$AUTH_FILE"
+IMPORT_ARGS=()
+if [ -n "${MLAI_EXPECTED_EMAIL:-}" ]; then
+  IMPORT_ARGS+=(--expected-email "$MLAI_EXPECTED_EMAIL")
+fi
+python3 -B "$HERE/mlai-login.py" --import-token "$CANDIDATE" --out "$AUTH_FILE" "${IMPORT_ARGS[@]}"
 echo "Done. Restart your own bridge service to use the new login."

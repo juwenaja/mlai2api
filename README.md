@@ -10,6 +10,10 @@
 
 mlai2api connects an ML AI Code device session to local clients through an OpenAI-compatible Chat Completions API. It completes PKCE sign-in in your default browser, keeps the device token on the bridge host, and serves the API on loopback by default.
 
+Use your [ML AI Code account](https://code.ml.ai/) and approve the device through its [sign-in page](https://code.ml.ai/sign-in). Review the [ML AI Code Terms of Service](https://code.ml.ai/terms) before connecting. The project source is on [GitHub](https://github.com/juwenaja/mlai2api).
+
+Authentication uses device OAuth approval; this project does not issue a public ML AI API key. The device token stays on the bridge host. Clients authenticate to the bridge with a separate local key.
+
 > ⚠️ **Risk Notice:** This community project uses an ML AI Code subscription/OAuth session through a local proxy or router. The published [ML.AI Terms of Service](https://code.ml.ai/terms) do not explicitly approve this use and prohibit attempts to bypass plan limits. Account access may be restricted, suspended, or blocked. Use at your own risk.
 
 Model access, plan terms, credits, and usage limits remain those of the account that approves the login. The bridge does not add access or bypass plan limits.
@@ -23,17 +27,32 @@ Model access, plan terms, credits, and usage limits remain those of the account 
 
 The bridge has no pip or npm package dependencies. If Python or Node.js is missing, setup offers supported installation steps and waits for your approval.
 
+## Get the project
+
+Clone the repository, then run setup from its directory:
+
+```sh
+git clone https://github.com/juwenaja/mlai2api.git
+cd mlai2api
+```
+
+If Git is not installed, [download the source archive](https://github.com/juwenaja/mlai2api/archive/refs/heads/main.zip), extract it, and open a terminal in the extracted `mlai2api-main` directory. There is no build step and no `pip install` or `npm install` step.
+
+The setup scripts check for Python 3.8+ and Node.js 18+. On macOS and Ubuntu, setup can offer to install a pinned Node.js runtime in the user setup directory. On Windows, the launcher can offer Python and Node.js installation through `winget`. Review each prompt before approving it. See [Windows setup](docs/windows.md) for native Windows details.
+
 ## Choose a mode
 
 | | Direct | 9Router |
 |---|---|---|
 | Default | Yes | No |
 | 9Router connection | None. Direct mode does not contact 9Router. | Registers with a 9Router dashboard that is already running. |
-| Client base URL | `http://127.0.0.1:8091/v1` | Your 9Router URL, commonly `http://127.0.0.1:20128/v1` |
+| Client base URL | `http://127.0.0.1:18021/v1` | Your 9Router URL, commonly `http://127.0.0.1:20128/v1` |
 | Client model ID | An ID returned by `GET /v1/models`, such as `pixis` if available | A registered name such as `ml/pixis` if available |
 | Client key | Bridge key at `~/.mlai/bridge-api-key` | Client key from the 9Router dashboard |
 
 Running setup without a mode starts Direct. Use the router option only when your 9Router instance is running. Setup never installs, starts, stops, or restarts 9Router. If router registration fails, setup stops and reports the error. It does not switch modes.
+
+The bridge now uses port `18021` by default. Update clients configured for the previous `8091` port. If `18021` is occupied, pass another value with `--port` to `setup.sh`; on Windows, use `py -3 scripts/connect.py --mode direct --port 18022` after installing the required runtimes.
 
 ## Quick start
 
@@ -76,16 +95,31 @@ The bridge does not provide `/v1/responses`, Anthropic `/v1/messages`, or embedd
 ```sh
 export MLAI_BRIDGE_API_KEY="$(cat "$HOME/.mlai/bridge-api-key")"
 
-curl --fail --silent --show-error http://127.0.0.1:8091/v1/models \
+curl --fail --silent --show-error http://127.0.0.1:18021/v1/models \
   -H "Authorization: Bearer $MLAI_BRIDGE_API_KEY"
 
-curl --fail --silent --show-error http://127.0.0.1:8091/v1/chat/completions \
+curl --fail --silent --show-error http://127.0.0.1:18021/v1/chat/completions \
   -H "Authorization: Bearer $MLAI_BRIDGE_API_KEY" \
   -H "Content-Type: application/json" \
   --data-binary '{"model":"pixis","messages":[{"role":"user","content":"Reply with OK."}]}'
 ```
 
 Use a model ID returned by `GET /v1/models`. `pixis` is an example and may not be available to every account. Chat requests may consume account credits or usage allowance.
+
+## Model IDs
+
+The bridge fetches the ML AI model catalog at startup and refreshes it periodically. These four IDs are the built-in fallback entries used if that catalog cannot be loaded:
+
+| Model ID | Display name |
+|---|---|
+| `pixis` | Pixis |
+| `pixis-opus` | Opus 5.5R |
+| `pixis-sol` | GPT 6.1R Sol |
+| `ml-ai-forge` | ML.ai Forge |
+
+The live catalog may return a different list. The bridge does not expose frontier models by default, and the bundled [catalog reference](references/catalog.json) is not a promise that an account can use every listed model. Use the IDs returned by your running bridge's `GET /v1/models`; that response is the source for client configuration. The endpoint may also list supported reasoning-effort variants such as `pixis-high`.
+
+The bundled reference also names frontier models that are not exposed by default: `gpt-6-astra` (GPT 6 Astra), `grok-4.7` (Grok 4.7), `kimi-k3` (ML.ai Coder), `glm-5.3` (GLM 5.3), `claude-sonnet-5.5` (Claude Sonnet 5.5), and `claude-fable-5.2` (Claude Fable 5.2). Treat these as catalog references, not models available to your bridge or account.
 
 ## 9Router mode
 

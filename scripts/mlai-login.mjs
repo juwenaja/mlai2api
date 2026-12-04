@@ -7,7 +7,7 @@
  *
  * Usage:
  *   node mlai-login.mjs [--out <file>] [--label <name>] [--no-open] [--timeout <sec>]
- *                       [--callback-port <port>]
+ *                       [--callback-port <port>] [--expected-email <email>]
  *
  * Env: MLAI_BASE (trusted issuer origin, default https://code.ml.ai), MLAI_CLIENT_VERSION
  */
@@ -49,6 +49,13 @@ const LABEL = argValue("--label") || process.env.MLAI_LABEL || "mlai-bridge";
 const CLIENT_VERSION = process.env.MLAI_CLIENT_VERSION || "0.3.40";
 const OUT_FILE = argValue("--out") || path.join(os.homedir(), ".mlai-bridge-token.json");
 const NO_OPEN = hasFlag("--no-open");
+const EXPECTED_EMAIL_SET = hasFlag("--expected-email");
+const EXPECTED_EMAIL_ARG = argValue("--expected-email");
+if (EXPECTED_EMAIL_SET && (EXPECTED_EMAIL_ARG === null || !EXPECTED_EMAIL_ARG.trim() || EXPECTED_EMAIL_ARG.startsWith("--"))) {
+  console.error("--expected-email needs a non-empty email address");
+  process.exit(1);
+}
+const EXPECTED_EMAIL = EXPECTED_EMAIL_ARG === null ? null : EXPECTED_EMAIL_ARG.trim().toLowerCase();
 const TIMEOUT_MS = (Number(argValue("--timeout")) || 240) * 1000;
 const CALLBACK_PORT = argValue("--callback-port") === null ? 0 : Number(argValue("--callback-port"));
 if (!Number.isInteger(CALLBACK_PORT) || CALLBACK_PORT < 0 || CALLBACK_PORT > 65535) {
@@ -186,6 +193,9 @@ async function exchangeAndStore(code) {
   const who = await post("/api/laptop", { action: "whoami" }, token);
   if (!who.ok || !((typeof who.json.owner === "string" && who.json.owner) || (typeof who.json.email === "string" && who.json.email))) {
     return finish(4, "PKCE_WHOAMI_FAIL (token not stored)");
+  }
+  if (EXPECTED_EMAIL && (typeof who.json.email !== "string" || who.json.email.trim().toLowerCase() !== EXPECTED_EMAIL)) {
+    return finish(4, "PKCE_ACCOUNT_MISMATCH (token not stored)");
   }
   const payload = {
     server: BASE,

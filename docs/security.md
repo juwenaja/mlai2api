@@ -27,6 +27,8 @@ Resolve account access through the official ML.AI flow before installing a valid
 
 - PKCE uses a random 32-byte `verifier` and 24-byte `state`. The callback listener binds only to `127.0.0.1`, checks the path and state, and accepts one valid callback. The browser page confirms receipt of a code, not that login succeeded.
 - The connector verifies a new token with `whoami` before installing it. Automated output does not print the account identity. Each account uses a distinct project ID in the auth file.
+- `--expected-email` optionally requires an exact, case-insensitive match against the verified email. A mismatch stops installation before the auth file is replaced.
+- A token file used for cross-machine login is a bearer credential. Transfer it over a secure channel and remove temporary copies after installation.
 - For an SSH callback, forward the loopback port with `ssh -L 127.0.0.1:PORT:127.0.0.1:PORT` and pass the same value with `--callback-port`. Do not open the callback port in a firewall.
 - The connector does not handle account passwords or automate OTP entry.
 

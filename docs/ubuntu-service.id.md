@@ -53,7 +53,7 @@ Gunakan contoh ini hanya jika alamat yang dicantumkan milik host dan dapat dijan
 ```ini
 [Service]
 ExecStart=
-ExecStart=/usr/bin/python3 %h/.local/share/mlai2api/scripts/connect.py --mode router --reuse-auth --bind-host 172.17.0.1 --bridge-url http://172.17.0.1:8091/v1
+ExecStart=/usr/bin/python3 %h/.local/share/mlai2api/scripts/connect.py --mode router --reuse-auth --bind-host 172.17.0.1 --bridge-url http://172.17.0.1:18021/v1
 ```
 
 Jangan bind ke `0.0.0.0` atau mengekspos bridge ke internet publik.

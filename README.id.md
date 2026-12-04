@@ -10,6 +10,10 @@
 
 mlai2api menghubungkan sesi perangkat ML AI Code ke klien lokal melalui API Chat Completions yang kompatibel dengan OpenAI. Login PKCE dibuka di browser default sistem. Token perangkat tetap berada di host bridge, dan API secara default hanya mendengarkan pada loopback.
 
+Gunakan [akun ML AI Code](https://code.ml.ai/) dan setujui perangkat melalui [halaman login](https://code.ml.ai/sign-in). Baca [Ketentuan Layanan ML AI Code](https://code.ml.ai/terms) sebelum menghubungkan akun. Source project tersedia di [GitHub](https://github.com/juwenaja/mlai2api).
+
+Autentikasi memakai persetujuan OAuth perangkat; project ini tidak menerbitkan API key ML AI publik. Token perangkat tetap di host bridge. Klien menggunakan key lokal yang terpisah untuk mengakses bridge.
+
 > ⚠️ **Pemberitahuan risiko:** Proyek komunitas ini menggunakan sesi langganan/OAuth ML AI Code melalui proxy atau router lokal. Ketentuan layanan ML.AI yang dipublikasikan tidak secara eksplisit mengizinkan penggunaan ini dan melarang upaya melewati batas paket. Akses akun dapat dibatasi, ditangguhkan, atau diblokir. Gunakan dengan risiko Anda sendiri.
 
 Akses model, ketentuan paket, kredit, dan batas penggunaan mengikuti akun yang menyetujui login. Bridge tidak menambah akses atau melewati batas paket.
@@ -23,17 +27,32 @@ Akses model, ketentuan paket, kredit, dan batas penggunaan mengikuti akun yang m
 
 Bridge tidak memerlukan paket pip atau npm. Jika runtime belum tersedia, setup akan menawarkan langkah pemasangan yang didukung dan meminta persetujuan Anda sebelum melanjutkan.
 
+## Dapatkan source project
+
+Clone repository lalu jalankan setup dari direktori project:
+
+```sh
+git clone https://github.com/juwenaja/mlai2api.git
+cd mlai2api
+```
+
+Jika Git belum terpasang, [unduh arsip source](https://github.com/juwenaja/mlai2api/archive/refs/heads/main.zip), ekstrak, lalu buka terminal di direktori hasil ekstraksi `mlai2api-main`. Project tidak memerlukan tahap build, `pip install`, atau `npm install`.
+
+Skrip setup memeriksa Python 3.8+ dan Node.js 18+. Di macOS dan Ubuntu, setup dapat menawarkan pemasangan Node.js versi tertentu ke direktori setup pengguna. Di Windows, launcher dapat menawarkan pemasangan Python dan Node.js melalui `winget`. Tinjau setiap prompt sebelum menyetujuinya. Detail Windows native ada di [panduan setup Windows](docs/windows.id.md).
+
 ## Pilih mode
 
 | | Direct | 9Router |
 |---|---|---|
 | Default | Ya | Tidak |
 | Koneksi ke 9Router | Tidak ada. Mode Direct tidak menghubungi 9Router. | Mendaftarkan bridge ke dashboard 9Router yang sudah berjalan. |
-| Base URL klien | `http://127.0.0.1:8091/v1` | URL 9Router Anda, umumnya `http://127.0.0.1:20128/v1` |
+| Base URL klien | `http://127.0.0.1:18021/v1` | URL 9Router Anda, umumnya `http://127.0.0.1:20128/v1` |
 | ID model klien | ID dari `GET /v1/models`, misalnya `pixis` jika tersedia | Nama model terdaftar, misalnya `ml/pixis` jika tersedia |
 | Key klien | Key bridge di `~/.mlai/bridge-api-key` | Key klien dari dashboard 9Router |
 
 Menjalankan setup tanpa opsi mode memulai Direct. Gunakan router hanya jika instance 9Router milik Anda sudah berjalan. Setup tidak memasang, memulai, menghentikan, atau merestart 9Router. Jika registrasi router gagal, setup berhenti dan menampilkan masalahnya tanpa berpindah mode.
+
+Port default bridge sekarang `18021`. Perbarui klien yang masih memakai port lama `8091`. Jika `18021` sudah digunakan, teruskan port lain dengan `--port` ke `setup.sh`; di Windows, gunakan `py -3 scripts/connect.py --mode direct --port 18022` setelah runtime yang diperlukan terpasang.
 
 Token perangkat ML AI tetap di host bridge. 9Router hanya menerima key bridge yang terpisah saat registrasi. Key klien 9Router digunakan oleh aplikasi yang memanggil 9Router. Password dashboard hanya untuk administrasi, bukan untuk inference.
 
@@ -82,16 +101,31 @@ Bridge tidak menyediakan `/v1/responses`, Anthropic `/v1/messages`, atau embeddi
 ```sh
 export MLAI_BRIDGE_API_KEY="$(cat "$HOME/.mlai/bridge-api-key")"
 
-curl --fail --silent --show-error http://127.0.0.1:8091/v1/models \
+curl --fail --silent --show-error http://127.0.0.1:18021/v1/models \
   -H "Authorization: Bearer $MLAI_BRIDGE_API_KEY"
 
-curl --fail --silent --show-error http://127.0.0.1:8091/v1/chat/completions \
+curl --fail --silent --show-error http://127.0.0.1:18021/v1/chat/completions \
   -H "Authorization: Bearer $MLAI_BRIDGE_API_KEY" \
   -H "Content-Type: application/json" \
   --data-binary '{"model":"pixis","messages":[{"role":"user","content":"Balas OK."}]}'
 ```
 
 Gunakan ID yang benar-benar dikembalikan oleh `GET /v1/models`. `pixis` hanya contoh dan mungkin tidak tersedia untuk setiap akun. Request chat dapat menggunakan kredit atau batas penggunaan akun.
+
+## ID model
+
+Bridge mengambil katalog model ML AI saat mulai dan memperbaruinya secara berkala. Empat ID berikut adalah model fallback bawaan jika katalog tidak dapat dimuat:
+
+| ID model | Nama tampilan |
+|---|---|
+| `pixis` | Pixis |
+| `pixis-opus` | Opus 5.5R |
+| `pixis-sol` | GPT 6.1R Sol |
+| `ml-ai-forge` | ML.ai Forge |
+
+Katalog live dapat memberikan daftar berbeda. Secara default bridge tidak menampilkan model frontier. [Katalog referensi](references/catalog.json) yang disertakan juga bukan jaminan bahwa akun dapat memakai setiap model di dalamnya. Gunakan ID dari `GET /v1/models` pada bridge yang sedang berjalan untuk konfigurasi klien. Endpoint itu dapat menampilkan varian reasoning effort yang didukung, misalnya `pixis-high`.
+
+Katalog referensi yang disertakan juga mencantumkan model frontier berikut, tetapi bridge tidak menampilkannya secara default: `gpt-6-astra` (GPT 6 Astra), `grok-4.7` (Grok 4.7), `kimi-k3` (ML.ai Coder), `glm-5.3` (GLM 5.3), `claude-sonnet-5.5` (Claude Sonnet 5.5), dan `claude-fable-5.2` (Claude Fable 5.2). Anggap daftar ini sebagai referensi katalog, bukan jaminan bahwa model tersedia di bridge atau akun Anda.
 
 ## Mode 9Router
 

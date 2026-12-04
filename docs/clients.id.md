@@ -6,7 +6,7 @@ Semua integrasi memakai API Chat Completions. Bridge hanya menyediakan `/v1/mode
 
 | | Langsung ke bridge (`--mode direct`) | Melalui 9Router (`--mode router`) |
 |---|---|---|
-| Base URL | `http://127.0.0.1:8091/v1` | `http://127.0.0.1:20128/v1` atau URL 9Router Anda |
+| Base URL | `http://127.0.0.1:18021/v1` | `http://127.0.0.1:20128/v1` atau URL 9Router Anda |
 | Key | Key bridge di `~/.mlai/bridge-api-key` | Key klien dari dashboard 9Router |
 | Model | ID yang tercantum di `/v1/models`, misalnya `pixis` jika tersedia | Nama model terdaftar, misalnya `ml/pixis` jika tersedia |
 

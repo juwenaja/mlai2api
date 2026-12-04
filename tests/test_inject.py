@@ -14,7 +14,7 @@ spec = importlib.util.spec_from_file_location("inject", support.SCRIPTS / "9rout
 inject = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inject)
 
-URL = "http://127.0.0.1:8091/v1"
+URL = "http://127.0.0.1:18021/v1"
 SETTINGS = {"providerStrategies": {"other": {"x": 1}, "node": {"custom": 1, "stickyRoundRobinLimit": 3}}}
 
 

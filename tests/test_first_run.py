@@ -590,7 +590,7 @@ class PublicDocsAndSamples(unittest.TestCase):
         self.assertNotIn("providers", v1)
         for cfg in (v1, v2):
             text = json.dumps(cfg)
-            self.assertIn("http://127.0.0.1:8091/v1", text)
+            self.assertIn("http://127.0.0.1:18021/v1", text)
             self.assertIn('"pixis"', text)
 
     def test_export_zip_matches_allowlist_and_blocks_private_text(self):

@@ -6,7 +6,7 @@ All integrations use the Chat Completions API. The bridge exposes only `/v1/mode
 
 | | Direct to bridge (`--mode direct`) | Through 9Router (`--mode router`) |
 |---|---|---|
-| Base URL | `http://127.0.0.1:8091/v1` | `http://127.0.0.1:20128/v1`, or your 9Router URL |
+| Base URL | `http://127.0.0.1:18021/v1` | `http://127.0.0.1:20128/v1`, or your 9Router URL |
 | Key | Bridge key at `~/.mlai/bridge-api-key` | Client key from the 9Router dashboard |
 | Model | An ID listed by `/v1/models`, for example `pixis` if available | Registered model name, for example `ml/pixis` if available |
 

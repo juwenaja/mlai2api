@@ -137,12 +137,13 @@ def build_parser():
                     help="direct (default): local API only; router: register with a running 9Router")
     ap.add_argument("--router-url", default="http://127.0.0.1:20128")
     ap.add_argument("--prefix", type=prefix_arg, default="ml")
-    ap.add_argument("--port", type=port_arg(1), default=8091)
+    ap.add_argument("--port", type=port_arg(1), default=18021)
     ap.add_argument("--bind-host", type=bind_host_arg, default=None)
     ap.add_argument("--bridge-url", default=None)
     ap.add_argument("--state-dir", default=os.path.join("~", ".mlai"))
     ap.add_argument("--callback-port", type=port_arg(1), default=0)
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--expected-email", help="require this exact email during account verification")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--login", action="store_true", help="force a fresh browser login")
     mode.add_argument("--reuse-auth", action="store_true", help="never prompt or open a browser")
@@ -300,18 +301,19 @@ def stop_child(child):
 def resolve_auth(args, state, base):
     auth_path = state / "bridge-auth.json"
     if args.import_token:
-        candidate = raw_oauth.import_candidate(base, args.import_token)
+        candidate = raw_oauth.import_candidate(base, args.import_token, args.expected_email)
         raw_oauth.install_account(auth_path, candidate)
         print("Imported account verified and installed.", flush=True)
     elif args.login or not auth_path.exists():
         if args.reuse_auth:
             raise ConnectError("--reuse-auth needs an existing auth file; run without it first")
         candidate = raw_oauth.login(base, "mlai-bridge", args.callback_port, args.no_open)
-        raw_oauth.whoami(base, candidate)
+        raw_oauth.verify_expected_email(raw_oauth.whoami(base, candidate), args.expected_email)
         raw_oauth.install_account(auth_path, candidate)
         print("Login verified and installed.", flush=True)
     else:
-        raw_oauth.whoami(base, raw_oauth.load_auth(auth_path))
+        info = raw_oauth.whoami(base, raw_oauth.load_auth(auth_path))
+        raw_oauth.verify_expected_email(info, args.expected_email)
         print("Existing login verified.", flush=True)
     return auth_path
 

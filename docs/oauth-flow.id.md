@@ -16,4 +16,26 @@ node scripts/mlai-login.mjs --out ~/.mlai-bridge-token.json
 4. Klien mengirim code dan verifier langsung ke issuer untuk menerima device token. Code dan token bukan kredensial 9Router. Jangan membagikan URL persetujuan, URL callback, atau identitas akun di issue publik.
 5. Untuk memverifikasi akun dan memulai API lokal, jalankan `python3 scripts/connect.py` untuk mode Direct. Untuk mendaftar ke 9Router yang sudah berjalan, tambahkan `--mode router`. Konektor menyimpan state autentikasi di direktori privat. Cabut akses perangkat melalui penyedia jika sesi sudah tidak diperlukan.
 
+## Login di satu komputer, jalankan bridge di komputer lain
+
+Jalankan helper PKCE di komputer yang memiliki profil browser dengan sesi akun yang dimaksud. Biarkan listener callback berjalan saat Anda menyetujui URL terbaru:
+
+```sh
+node scripts/mlai-login.mjs --no-open --expected-email you@example.com \
+  --out ~/.mlai-bridge-token.json
+```
+
+Buka `AUTH_URL` yang dicetak di browser tersebut. Helper memeriksa `whoami` dan email yang diharapkan sebelum menulis file token. Kalau listener dimulai ulang, gunakan URL baru karena state dan challenge sebelumnya hanya berlaku untuk satu kali.
+
+Di host bridge, pasang file melalui alias SSH yang bisa membacanya dari komputer browser:
+
+```sh
+MLAI_EXPECTED_EMAIL=you@example.com \
+  scripts/switch-account.sh browser-host --remote .mlai-bridge-token.json
+```
+
+Importer memverifikasi akun sekali lagi dan membuat project ID baru sebelum mengganti file auth. Jika email tidak cocok, file auth yang terpasang tetap utuh. `switch-account.sh` tidak memulai atau memulai ulang service. Mulai ulang proses bridge Anda sendiri setelah impor berhasil. Jika SSH pull tidak tersedia, transfer file melalui kanal aman lalu berikan path lokalnya ke `scripts/switch-account.sh`.
+
+File token adalah bearer credential. Jangan tempelkan ke chat, commit, atau membiarkan salinan tambahan setelah instalasi. Email yang diharapkan bersifat opsional; jika diberikan, email harus sama persis dengan hasil verifikasi, tanpa membedakan huruf besar-kecil.
+
 Untuk login dari host Ubuntu tanpa desktop, browser dan konektor dapat berada di mesin berbeda hanya jika callback diteruskan melalui tunnel yang dikonfigurasi dengan benar. Lihat [Ubuntu tanpa desktop](../README.id.md#ubuntu-tanpa-desktop).

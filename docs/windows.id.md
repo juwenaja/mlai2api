@@ -22,6 +22,12 @@ Gunakan `--router` hanya jika instance 9Router milik Anda sudah berjalan:
 
 Launcher tidak memasang, memulai, menghentikan, atau merestart 9Router. Jika dashboard tidak tersedia, mode router berhenti dengan error dan tidak berpindah ke Direct.
 
+Jika port `18021` sudah digunakan, hentikan proses milik Anda atau jalankan konektor dengan port lain setelah Python dan Node.js tersedia:
+
+```powershell
+py -3 scripts/connect.py --mode direct --port 18022
+```
+
 Untuk memeriksa persyaratan tanpa memasang runtime, membuka browser, atau menulis state:
 
 ```powershell
@@ -41,11 +47,11 @@ Biarkan bridge tetap berjalan di jendela awal. Di jendela PowerShell kedua, baca
 ```powershell
 $env:MLAI_BRIDGE_API_KEY = (Get-Content -Raw (Join-Path $HOME '.mlai\bridge-api-key')).Trim()
 $headers = @{ Authorization = "Bearer $env:MLAI_BRIDGE_API_KEY" }
-$models = (Invoke-RestMethod 'http://127.0.0.1:8091/v1/models' -Headers $headers).data
+$models = (Invoke-RestMethod 'http://127.0.0.1:18021/v1/models' -Headers $headers).data
 $models | Select-Object -ExpandProperty id
 $modelId = Read-Host 'Masukkan ID model dari daftar di atas'
 $body = @{ model = $modelId; messages = @(@{ role = 'user'; content = 'Balas OK.' }) } | ConvertTo-Json -Depth 8
-(Invoke-RestMethod 'http://127.0.0.1:8091/v1/chat/completions' -Method Post -Headers $headers -ContentType 'application/json' -Body $body).choices[0].message.content
+(Invoke-RestMethod 'http://127.0.0.1:18021/v1/chat/completions' -Method Post -Headers $headers -ContentType 'application/json' -Body $body).choices[0].message.content
 ```
 
 Request chat dapat memakai kredit atau batas penggunaan akun. Bridge yang berhasil dimulai atau daftar model yang muncul belum membuktikan inference berhasil.

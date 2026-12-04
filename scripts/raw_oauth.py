@@ -227,6 +227,16 @@ def whoami(base, auth):
     return {k: j[k] for k in WHOAMI_FIELDS if isinstance(j.get(k), str) and j[k]}
 
 
+def verify_expected_email(info, expected_email):
+    if expected_email is None:
+        return info
+    expected = expected_email.strip().casefold()
+    actual = info.get("email") if isinstance(info, dict) else None
+    if not expected or not isinstance(actual, str) or actual.strip().casefold() != expected:
+        raise OAuthError("verified account does not match --expected-email")
+    return info
+
+
 def install_account(path, candidate):
     record = dict(candidate)
     record["projectId"] = str(uuid.uuid4())
@@ -234,9 +244,9 @@ def install_account(path, candidate):
     return record
 
 
-def import_candidate(base, file_path):
+def import_candidate(base, file_path, expected_email=None):
     auth = load_auth(file_path)
-    whoami(base, auth)
+    verify_expected_email(whoami(base, auth), expected_email)
     return {
         "server": normalize_origin(auth.get("server") or DEFAULT_BASE),
         "token": auth["token"],

@@ -22,6 +22,12 @@ Use `--router` only when your own 9Router instance is already running. For examp
 
 The launcher never installs, starts, stops, or restarts 9Router. If the dashboard is unavailable, router mode stops with an error; it does not fall back to Direct.
 
+If port `18021` is occupied, stop a process you own or start the connector with another port after Python and Node.js are available:
+
+```powershell
+py -3 scripts/connect.py --mode direct --port 18022
+```
+
 To inspect prerequisites without installing runtimes, opening a browser, or writing state:
 
 ```powershell
@@ -41,11 +47,11 @@ Keep the bridge running in its original window. In a second PowerShell window, l
 ```powershell
 $env:MLAI_BRIDGE_API_KEY = (Get-Content -Raw (Join-Path $HOME '.mlai\bridge-api-key')).Trim()
 $headers = @{ Authorization = "Bearer $env:MLAI_BRIDGE_API_KEY" }
-$models = (Invoke-RestMethod 'http://127.0.0.1:8091/v1/models' -Headers $headers).data
+$models = (Invoke-RestMethod 'http://127.0.0.1:18021/v1/models' -Headers $headers).data
 $models | Select-Object -ExpandProperty id
 $modelId = Read-Host 'Enter a model ID from the list above'
 $body = @{ model = $modelId; messages = @(@{ role = 'user'; content = 'Reply with OK.' }) } | ConvertTo-Json -Depth 8
-(Invoke-RestMethod 'http://127.0.0.1:8091/v1/chat/completions' -Method Post -Headers $headers -ContentType 'application/json' -Body $body).choices[0].message.content
+(Invoke-RestMethod 'http://127.0.0.1:18021/v1/chat/completions' -Method Post -Headers $headers -ContentType 'application/json' -Body $body).choices[0].message.content
 ```
 
 The chat request may consume account credits or usage allowance. A successful startup or model listing does not prove that inference works.

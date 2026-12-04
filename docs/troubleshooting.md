@@ -18,11 +18,12 @@
 
 ## Direct mode and 9Router mode
 
-- **Direct mode should not contact 9Router.** Run the launcher without a mode option, or pass `--mode direct`. Direct clients use `http://127.0.0.1:8091/v1`, the bridge key in `~/.mlai/bridge-api-key`, and a model ID returned by `GET /v1/models`.
+- **Direct mode should not contact 9Router.** Run the launcher without a mode option, or pass `--mode direct`. Direct clients use `http://127.0.0.1:18021/v1`, the bridge key in `~/.mlai/bridge-api-key`, and a model ID returned by `GET /v1/models`.
 - **The connector says 9Router is not running.** Router mode requires your existing 9Router dashboard to be available at `--router-url`. Start and manage your own 9Router instance. The connector does not install, start, stop, or restart it, and does not switch to Direct automatically.
 - **The address is occupied by a different process.** Stop a process you own or choose another router URL. The connector does not terminate an unknown process.
 - **The dashboard rejects authentication.** Confirm that `--router-url` points to the dashboard, not the inference endpoint. Use the dashboard credentials through the supported local prompt or environment setting. Do not use the dashboard password as an inference key.
 - **A provider or connection conflicts with an existing entry.** Choose a distinct `--prefix`. The connector does not re-enable a connection disabled by an operator. If setup is interrupted, rerun with the same router URL, prefix, and state directory.
+- **The bridge port is already in use.** The default is `18021`; startup checks the requested bind addresses and stops if one is occupied. Stop only a process you own, or select another port with `python3 scripts/connect.py --mode direct --port 18022`. On Windows, use `py -3 scripts/connect.py --mode direct --port 18022`. In router mode, pass the same `--port`; the connector derives its default bridge URL from that port.
 - **A model is listed but chat fails in router mode.** Confirm that 9Router can reach the bridge URL. A container's `127.0.0.1` refers to the container itself, not the host. Then check model access and account status with the provider. A model listing alone does not prove inference works.
 
 ## API, rate limits, and state

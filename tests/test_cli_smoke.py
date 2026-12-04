@@ -39,7 +39,7 @@ class Smoke(unittest.TestCase):
 
     def test_bridge_url_rules(self):
         import connect
-        self.assertEqual(connect.validate_bridge_url("http://172.17.0.1:8091/v1/"), "http://172.17.0.1:8091/v1")
+        self.assertEqual(connect.validate_bridge_url("http://172.17.0.1:18021/v1/"), "http://172.17.0.1:18021/v1")
         self.assertEqual(connect.validate_bridge_url("https://bridge.invalid/v1"), "https://bridge.invalid/v1")
         for bad in ("http://8.8.8.8/v1", "http://bridge.invalid/v1", "http://127.0.0.1:1/v2",
                     "http://u:p@127.0.0.1/v1", "http://127.0.0.1/v1?x=1", "http://127.0.0.1/v1#f"):

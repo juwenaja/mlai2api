@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const PORT = Number(process.env.PORT || 8091);
+const PORT = Number(process.env.PORT || 18021);
 const BIND_HOSTS = (process.env.BIND_HOSTS || process.env.HOST || "127.0.0.1")
   .split(",")
   .map((s) => s.trim())

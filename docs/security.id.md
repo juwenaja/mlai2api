@@ -27,6 +27,8 @@ Pulihkan akses akun melalui alur resmi ML.AI sebelum memasang token pengganti ya
 
 - PKCE memakai `verifier` acak 32 byte dan `state` acak 24 byte. Listener callback hanya bind ke `127.0.0.1`, memeriksa path dan state, serta menerima satu callback valid. Halaman browser hanya mengonfirmasi bahwa code diterima, bukan bahwa login berhasil.
 - Konektor memverifikasi token baru dengan `whoami` sebelum memasangnya. Output otomatis tidak mencetak identitas akun. Setiap akun memakai project ID berbeda di file auth.
+- `--expected-email` secara opsional mensyaratkan kecocokan persis tanpa membedakan huruf besar-kecil dengan email hasil verifikasi. Jika tidak cocok, instalasi berhenti sebelum file auth diganti.
+- File token untuk login lintas komputer adalah bearer credential. Transfer melalui kanal aman dan hapus salinan sementara setelah instalasi.
 - Untuk callback SSH, teruskan port loopback dengan `ssh -L 127.0.0.1:PORT:127.0.0.1:PORT` dan gunakan nilai yang sama untuk `--callback-port`. Jangan membuka port callback di firewall.
 - Konektor tidak menangani password akun atau mengotomatisasi input OTP.
 

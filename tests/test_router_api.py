@@ -4,7 +4,7 @@ import support
 import router_api
 from router_api import RouterClient, RouterError
 
-ADV = "http://127.0.0.1:8091/v1"
+ADV = "http://127.0.0.1:18021/v1"
 MODELS = ["pixis", "pixis-high"]
 
 
