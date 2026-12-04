@@ -34,6 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import raw_oauth  # noqa: E402
 import router_api  # noqa: E402
+import console_ui  # noqa: E402
+from console_ui import Spinner  # noqa: E402
 from raw_oauth import OAuthError  # noqa: E402
 from router_api import RouterError  # noqa: E402
 
@@ -220,6 +222,7 @@ def bridge_env(key, port, hosts, auth_path, project_path, nonce, base):
         "MLAI_PROJECT_FILE": str(project_path),
         "MLAI_BASE": base,
         "MLAI_READY_NONCE": nonce,
+        "MLAI_CLI_MANAGED": "1",
     })
     for k in SHIELD_ENV:
         if os.environ.get(k):
@@ -301,24 +304,44 @@ def stop_child(child):
 def resolve_auth(args, state, base):
     auth_path = state / "bridge-auth.json"
     if args.import_token:
-        candidate = raw_oauth.import_candidate(base, args.import_token, args.expected_email)
+        progress = Spinner("Verifying imported account").start()
+        try:
+            candidate = raw_oauth.import_candidate(base, args.import_token, args.expected_email)
+        except BaseException:
+            progress.stop("Imported account could not be verified", success=False)
+            raise
+        progress.stop("Imported account verified", success=True)
         raw_oauth.install_account(auth_path, candidate)
-        print("Imported account verified and installed.", flush=True)
+        console_ui.success_line("Imported account installed.")
     elif args.login or not auth_path.exists():
         if args.reuse_auth:
             raise ConnectError("--reuse-auth needs an existing auth file; run without it first")
         candidate = raw_oauth.login(base, "mlai-bridge", args.callback_port, args.no_open)
-        raw_oauth.verify_expected_email(raw_oauth.whoami(base, candidate), args.expected_email)
+        progress = Spinner("Verifying ML AI account").start()
+        try:
+            raw_oauth.verify_expected_email(raw_oauth.whoami(base, candidate), args.expected_email)
+        except BaseException:
+            progress.stop("ML AI account verification failed", success=False)
+            raise
+        progress.stop("ML AI account verified", success=True)
         raw_oauth.install_account(auth_path, candidate)
-        print("Login verified and installed.", flush=True)
+        console_ui.success_line("Login verified and installed.")
     else:
-        info = raw_oauth.whoami(base, raw_oauth.load_auth(auth_path))
-        raw_oauth.verify_expected_email(info, args.expected_email)
-        print("Existing login verified.", flush=True)
+        progress = Spinner("Checking saved ML AI account").start()
+        try:
+            info = raw_oauth.whoami(base, raw_oauth.load_auth(auth_path))
+            raw_oauth.verify_expected_email(info, args.expected_email)
+        except BaseException:
+            progress.stop("Saved account verification failed", success=False)
+            raise
+        progress.stop("Saved ML AI account verified", success=True)
     return auth_path
 
 
 def run(args, *, node_bin=None):
+    managed_setup = node_bin is not None
+    if not managed_setup:
+        console_ui.banner("mlai2api", "Local OpenAI-compatible bridge")
     direct = getattr(args, "mode", "direct") == "direct"
     if args.reuse_auth and not (Path(args.state_dir).expanduser() / "bridge-auth.json").exists():
         raise ConnectError("--reuse-auth needs an existing auth file; run without it first")
@@ -342,15 +365,36 @@ def run(args, *, node_bin=None):
         nonce = secrets.token_hex(16)
         env = bridge_env(key, args.port, hosts, auth_path, state / "bridge-project-id", nonce, base)
         child = subprocess.Popen([node_bin, str(BRIDGE_SCRIPT)], env=env, stdin=subprocess.DEVNULL, **bridge_popen_kwargs())
-        model_ids = wait_ready(child, hosts, args.port, key, nonce)
+        progress = Spinner("Starting bridge and loading model catalog").start()
+        try:
+            model_ids = wait_ready(child, hosts, args.port, key, nonce)
+        except BaseException:
+            progress.stop("Bridge failed to become ready", success=False)
+            raise
+        progress.stop("Bridge is ready", success=True)
         if client is not None:
-            router_api.apply(client, args.prefix, "ML AI Code", advertise, key, model_ids)
-            print("Local bridge: http://127.0.0.1:%d/v1" % args.port, flush=True)
-            print("9Router ready: %s/%s" % (args.prefix, model_ids[0]), flush=True)
-            print("Dashboard 9Router: %s" % router_api.normalize_router_url(args.router_url), flush=True)
+            progress = Spinner("Registering provider with 9Router").start()
+            try:
+                router_api.apply(client, args.prefix, "ML AI Code", advertise, key, model_ids)
+            except BaseException:
+                progress.stop("9Router registration failed", success=False)
+                raise
+            progress.stop("9Router registration complete", success=True)
+            console_ui.banner("Bridge ready", "Router mode")
+            console_ui.success_line("Local bridge: http://127.0.0.1:%d/v1" % args.port)
+            console_ui.success_line("9Router ready: %s/%s" % (args.prefix, model_ids[0]))
+            console_ui.detail("Dashboard", router_api.normalize_router_url(args.router_url))
+            console_ui.detail("Model IDs", "%d returned by the bridge" % len(model_ids))
+            console_ui.detail("Stop", "Press Ctrl+C")
         else:
-            print("API ready: http://127.0.0.1:%d/v1" % args.port, flush=True)
-            print("Model: %s; API key file: %s" % (model_ids[0], state / "bridge-api-key"), flush=True)
+            endpoint = "http://127.0.0.1:%d/v1" % args.port
+            console_ui.banner("Bridge ready", "Direct mode")
+            console_ui.success_line("API ready: " + endpoint)
+            console_ui.success_line("Model: %s; API key file: %s" % (model_ids[0], state / "bridge-api-key"))
+            console_ui.detail("Model IDs", "%d listed; read GET /v1/models" % len(model_ids))
+            console_ui.detail("Chat", "POST /v1/chat/completions")
+            console_ui.detail("Stop", "Press Ctrl+C")
+            console_ui.info("A model listing does not prove inference; a chat reply does.")
         while True:
             rc = child.poll()
             if rc is not None:
@@ -369,10 +413,10 @@ def main(argv=None):
     try:
         return run(args)
     except (ConnectError, OAuthError, RouterError) as exc:
-        print("Error: %s" % exc, file=sys.stderr)
+        console_ui.error(exc)
         return 1
     except OSError as exc:
-        print("Error: filesystem or network failure (%s)" % (exc.strerror or type(exc).__name__), file=sys.stderr)
+        console_ui.error("filesystem or network failure (%s)" % (exc.strerror or type(exc).__name__))
         return 1
 
 

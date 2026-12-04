@@ -30,6 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import connect  # noqa: E402
+import console_ui  # noqa: E402
 import raw_oauth  # noqa: E402
 import router_api  # noqa: E402
 from raw_oauth import OAuthError  # noqa: E402
@@ -185,20 +186,32 @@ def ensure_private_node(root, plat, transport=None, sha256=None):
     try:
         archive = stage / 'node.tar.gz'
         top = 'node-v%s-%s' % (NODE_VERSION, plat)
-        say('Mengunduh Node %s (diverifikasi SHA-256)...' % NODE_VERSION)
-        download_verified('https://nodejs.org/dist/v%s/%s.tar.gz' % (NODE_VERSION, top), archive,
-                          sha256 or NODE_SHA256[plat], transport)
-        out = stage / 'x'
-        out.mkdir()
-        r = subprocess.run(['tar', '-xzf', str(archive), '-C', str(out)], env=safe_env(), stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=600)
-        if r.returncode != 0:
-            raise FirstRunError('Ekstraksi Node gagal (tar kode %d).' % r.returncode)
-        staged = out / top
-        if not verify_node(staged):
-            raise FirstRunError('Isi arsip Node tidak sesuai harapan.')
-        (Path(root) / 'node').mkdir(mode=0o700, exist_ok=True)
-        os.rename(str(staged), str(target))
+        progress = console_ui.Spinner('Mengunduh dan memverifikasi Node.js %s' % NODE_VERSION).start()
+        try:
+            download_verified('https://nodejs.org/dist/v%s/%s.tar.gz' % (NODE_VERSION, top), archive,
+                              sha256 or NODE_SHA256[plat], transport)
+        except BaseException:
+            progress.stop('Unduhan atau verifikasi Node.js gagal', success=False)
+            raise
+        progress.stop('Arsip Node.js terverifikasi', success=True)
+
+        progress = console_ui.Spinner('Mengekstrak dan memeriksa Node.js').start()
+        try:
+            out = stage / 'x'
+            out.mkdir()
+            r = subprocess.run(['tar', '-xzf', str(archive), '-C', str(out)], env=safe_env(), stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=600)
+            if r.returncode != 0:
+                raise FirstRunError('Ekstraksi Node gagal (tar kode %d).' % r.returncode)
+            staged = out / top
+            if not verify_node(staged):
+                raise FirstRunError('Isi arsip Node tidak sesuai harapan.')
+            (Path(root) / 'node').mkdir(mode=0o700, exist_ok=True)
+            os.rename(str(staged), str(target))
+        except BaseException:
+            progress.stop('Pemasangan Node.js gagal', success=False)
+            raise
+        progress.stop('Node.js siap dipakai', success=True)
     finally:
         shutil.rmtree(str(stage), ignore_errors=True)
     return target / 'bin' / 'node'
@@ -322,14 +335,14 @@ def _orchestrate(args, root, transport, node_sha256):
     if Path(os.path.expanduser(args.state_dir)).resolve() == root.resolve():
         raise FirstRunError('--state-dir tidak boleh sama dengan direktori setup.')
     plan = _plan(args, root)
-    say('Rencana:')
+    console_ui.banner('mlai2api', 'Rencana setup', emit=say)
     for line in plan['lines']:
-        say('  - ' + line)
+        console_ui.info(line, emit=say)
     if args.check:
-        say('Mode --check: tidak ada perubahan yang dilakukan.')
+        console_ui.success('Pemeriksaan selesai; tidak ada perubahan yang dilakukan.', emit=say)
         return 0
     if (plan['mutating'] or not sys.stdin.isatty()) and not confirm(args.yes):
-        say('Dibatalkan; tidak ada yang diubah.')
+        console_ui.info('Dibatalkan; tidak ada yang diubah.', emit=say)
         return 1
     node = plan['node']
     lock_fd = None
@@ -351,10 +364,10 @@ def orchestrate(args, *, root=None, transport=None, node_sha256=None):
     except (connect.Terminate, KeyboardInterrupt):
         return 0
     except (FirstRunError, connect.ConnectError, OAuthError, RouterError) as exc:
-        print('Galat: %s' % exc, file=sys.stderr, flush=True)
+        console_ui.error(exc, prefix='Galat:')
         return 1
     except OSError as exc:
-        print('Galat: kegagalan berkas atau jaringan (%s)' % (exc.strerror or type(exc).__name__), file=sys.stderr, flush=True)
+        console_ui.error('kegagalan berkas atau jaringan (%s)' % (exc.strerror or type(exc).__name__), prefix='Galat:')
         return 1
 
 

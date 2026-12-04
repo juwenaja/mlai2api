@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Event
 
+from console_ui import Spinner, banner, info, success_line
+
 DEFAULT_BASE = "https://code.ml.ai"
 SURFACE = "laptop"
 CLIENT_VERSION = os.environ.get("MLAI_CLIENT_VERSION", "0.3.40")
@@ -377,28 +379,52 @@ def login(base, label, callback_port=0, no_open=False, timeout=240, say=_say):
         auth_url = base + "/clients/auth?" + urllib.parse.urlencode(
             {"port": port, "state": state, "challenge": challenge, "surface": SURFACE, "label": label}
         )
-        say("PKCE_LISTENING port=%d" % port)
-        say("AUTH_URL " + auth_url)
+        if say is _say:
+            banner("ML AI Code sign-in", "Approve the request in your browser")
+            info("Callback listener: 127.0.0.1:%d" % port)
         if no_open:
-            say("NO_OPEN: open AUTH_URL in a browser signed in to the intended account.")
+            if say is _say:
+                info("Open this URL in a browser signed in to the intended account:")
+            say("AUTH_URL " + auth_url)
         elif open_browser(auth_url):
-            say("BROWSER_OPENED")
+            if say is _say:
+                success_line("Approval page opened in the default browser.")
         else:
-            say("OPEN_FAILED: open AUTH_URL manually.")
+            if say is _say:
+                info("The browser could not be opened. Copy this URL into a browser:")
+            say("AUTH_URL " + auth_url)
+        progress = Spinner("Waiting for browser approval", enabled=say is _say).start()
+        outcome = ("Approval stopped", False)
         deadline = time.monotonic() + timeout
-        while not srv.done.is_set():
-            if time.monotonic() >= deadline:
-                raise OAuthError("timed out waiting for browser approval")
-            srv.handle_request()
+        try:
+            while not srv.done.is_set():
+                if time.monotonic() >= deadline:
+                    outcome = ("Approval timed out", False)
+                    raise OAuthError("timed out waiting for browser approval")
+                srv.handle_request()
+            outcome = (
+                ("Approval received", True)
+                if "code" in srv.result
+                else ("Approval cancelled", False)
+            )
+        finally:
+            progress.stop(*outcome)
     finally:
         srv.server_close()
     if "code" not in srv.result:
         raise OAuthError("authorization was cancelled or denied")
 
-    status, j = api_post(base, "/api/clients", {"action": "exchange", "code": srv.result["code"], "verifier": verifier})
+    progress = Spinner("Exchanging authorization code", enabled=say is _say).start()
+    try:
+        status, j = api_post(base, "/api/clients", {"action": "exchange", "code": srv.result["code"], "verifier": verifier})
+    except BaseException:
+        progress.stop("Authorization exchange failed", success=False)
+        raise
     token = j.get("token")
     if status != 200 or not isinstance(token, str) or not token.startswith("mlaid_"):
+        progress.stop("Authorization exchange failed", success=False)
         raise OAuthError("code exchange failed (HTTP %d)" % status)
+    progress.stop("Authorization accepted", success=True)
     device = j.get("device") if isinstance(j.get("device"), dict) else {}
     expires = j.get("expires")
     return {

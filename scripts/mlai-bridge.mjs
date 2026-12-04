@@ -917,9 +917,11 @@ for (const host of BIND_HOSTS) {
   srv.listen(PORT, host, () => {
     listening++;
     if (listening === BIND_HOSTS.length) ready = true;
-    console.log(
-      `[mlai-gateway-bridge v1.0.0] listening on http://${host}:${PORT} (auth=${Boolean(authState?.token)}, models=${buildExposedModelList().length}, max_leases=${MAX_LEASES}, rpm=${RATE_LIMIT_RPM}, inflight=${MAX_INFLIGHT}, breaker=${BREAKER_THRESHOLD}/${Math.round(BREAKER_COOLDOWN_MS / 1000)}s)`
-    );
+    if (process.env.MLAI_CLI_MANAGED !== "1") {
+      console.log(
+        `[mlai-gateway-bridge v1.0.0] listening on http://${host}:${PORT} (auth=${Boolean(authState?.token)}, models=${buildExposedModelList().length}, max_leases=${MAX_LEASES}, rpm=${RATE_LIMIT_RPM}, inflight=${MAX_INFLIGHT}, breaker=${BREAKER_THRESHOLD}/${Math.round(BREAKER_COOLDOWN_MS / 1000)}s)`
+      );
+    }
   });
   servers.push(srv);
 }
