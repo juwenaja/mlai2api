@@ -6,39 +6,64 @@ rem Tanpa argumen, launcher langsung menjalankan mode direct. Gunakan --router u
 set "ACTION=run"
 set "MODE=direct"
 set "INTERACTIVE=0"
+set "MODE_SET=0"
+set "CHECK_SET=0"
+set "OPENCODE=0"
+set "T3CODE=0"
 if "%~1"=="" (
   set "INTERACTIVE=1"
   goto :args_ok
 )
+:parse_args
+if "%~1"=="" goto :args_ok
 if /i "%~1"=="--help" goto :help
 if /i "%~1"=="-h" goto :help
-if /i "%~1"=="--direct" (
-  set "MODE=direct"
-  goto :args_ok_one
-)
-if /i "%~1"=="--router" (
-  set "MODE=router"
-  goto :args_ok_one
-)
-if /i "%~1"=="--check" (
-  set "ACTION=check"
-  if "%~2"=="" goto :args_ok
-  if /i "%~2"=="--direct" set "MODE=direct"
-  if /i "%~2"=="--direct" goto :args_ok_two
-  if /i "%~2"=="--router" set "MODE=router"
-  if /i "%~2"=="--router" goto :args_ok_two
-)
+if /i "%~1"=="--direct" goto :set_direct
+if /i "%~1"=="--router" goto :set_router
+if /i "%~1"=="--check" goto :set_check
+if /i "%~1"=="--opencode" goto :set_opencode
+if /i "%~1"=="--t3code" goto :set_t3code
 goto :bad_args
 
-:args_ok_one
-if not "%~2"=="" goto :bad_args
-goto :args_ok
+:set_direct
+if "%MODE_SET%"=="1" goto :bad_args
+set "MODE=direct"
+set "MODE_SET=1"
+shift
+goto :parse_args
 
-:args_ok_two
-if not "%~3"=="" goto :bad_args
-goto :args_ok
+:set_router
+if "%MODE_SET%"=="1" goto :bad_args
+set "MODE=router"
+set "MODE_SET=1"
+shift
+goto :parse_args
+
+:set_check
+if "%CHECK_SET%"=="1" goto :bad_args
+set "ACTION=check"
+set "CHECK_SET=1"
+shift
+goto :parse_args
+
+:set_opencode
+set "OPENCODE=1"
+shift
+goto :parse_args
+
+:set_t3code
+set "OPENCODE=1"
+set "T3CODE=1"
+shift
+goto :parse_args
 
 :args_ok
+set "CLIENT_ARGS="
+if "%OPENCODE%"=="1" set "CLIENT_ARGS=%CLIENT_ARGS% --opencode"
+if "%T3CODE%"=="1" set "CLIENT_ARGS=%CLIENT_ARGS% --t3code"
+goto :validate_environment
+
+:validate_environment
 set "ARCH_OK=0"
 if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set "ARCH_OK=1"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "ARCH_OK=1"
@@ -67,10 +92,10 @@ goto :fail
 
 :launch
 if /i "%MODE%"=="direct" goto :launch_direct
-"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --mode router
+"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --mode router %CLIENT_ARGS%
 goto :launched
 :launch_direct
-"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --mode direct
+"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --mode direct %CLIENT_ARGS%
 :launched
 set "RC=%ERRORLEVEL%"
 if "%RC%"=="0" (
@@ -85,10 +110,10 @@ exit /b %RC%
 :do_check
 if not defined PYEXE goto :check_no_python
 if /i "%MODE%"=="direct" goto :check_direct
-"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --check --mode router
+"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --check --mode router %CLIENT_ARGS%
 goto :check_done
 :check_direct
-"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --check --mode direct
+"%PYEXE%" %PYARG% -B "%~dp0scripts\first_run.py" --check --mode direct %CLIENT_ARGS%
 :check_done
 set "RC=%ERRORLEVEL%"
 if "%NODEOK%"=="0" echo Node.js 18+ belum ditemukan; jalankan tanpa --check untuk menawarkan pemasangan lewat winget.
@@ -140,16 +165,18 @@ if "%INTERACTIVE%"=="1" pause
 exit /b 1
 
 :bad_args
-echo Opsi tidak dikenal. Didukung: --direct, --router, --check [--direct ^| --router], --help.
+echo Opsi tidak dikenal atau bertentangan. Didukung: --direct, --router, --opencode, --t3code, --check, --help.
 echo Opsi lanjutan: py -3 scripts\connect.py --mode router atau --mode direct dengan flag lain.
 exit /b 2
 
 :help
-echo Penggunaan: setup-windows.bat [--direct ^| --router ^| --check [--direct ^| --router] ^| --help]
+echo Penggunaan: setup-windows.bat [--direct ^| --router] [--opencode ^| --t3code] [--check] [--help]
 echo.
 echo   tanpa argumen  mulai API lokal Direct; tidak menghubungi 9Router
 echo   --router       daftarkan ke 9Router yang sudah berjalan
 echo   --direct       API OpenAI-compatible lokal saja, tanpa 9Router
+echo   --opencode     tulis konfigurasi provider global OpenCode
+echo   --t3code       siapkan konfigurasi OpenCode untuk T3 Code
 echo   --check        periksa saja; tidak memasang, menulis, atau membuka browser
 echo Python dan Node dipasang lewat winget hanya setelah kamu setuju. 9Router tidak pernah dipasang oleh skrip ini.
 exit /b 0

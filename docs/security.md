@@ -35,6 +35,7 @@ Resolve account access through the official ML.AI flow before installing a valid
 ## Keys and state files
 
 - The bridge key contains 32 random bytes. The connector stores it in `bridge-api-key` with POSIX mode `0600` and prints only the path. Remove the file to generate a replacement; clients must then be updated.
+- OpenCode configs refer to the bridge key by file path. In router mode, the 9Router client key is stored separately as `9router-client-api-key`; the connector does not print its contents. The dashboard password is never used as an inference key.
 - Use a separate `--state-dir` for each authorized account. Do not copy state files between accounts.
 - Revoke unused device sessions through the provider controls. Never post tokens, keys, approval URLs, or `whoami` output in a public issue or chat.
 - On POSIX, the state directory must belong to the current user and use mode `0700`; the connector rejects broader permissions. On Windows, state must be under the resolved user profile, and the connector rejects reparse points or symlinks for the state directory, auth file, bridge key, and lock. It does not inspect or change Windows ACLs and does not detect profiles redirected to network storage. Set the profile ACLs to restrict access.

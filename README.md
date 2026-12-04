@@ -81,6 +81,19 @@ Setup requests approval before installing Python or Node.js. The first run opens
 
 After approval, the connector verifies the account and starts the bridge in the foreground. Press `Ctrl+C` to stop it. Later runs reuse the stored login; pass `--login` when a fresh authorization is required.
 
+### Configure OpenCode or T3 Code
+
+Add `--opencode` to write the available models into the global OpenCode config. Use `--t3code` to prepare the same config for T3 Code's OpenCode provider:
+
+```sh
+bash setup.sh --opencode
+bash setup.sh --mode router --t3code
+```
+
+On Windows, use `setup-windows.bat --opencode` or `setup-windows.bat --router --t3code`. Router mode still requires your own 9Router instance to be running. The script does not install or upgrade OpenCode. It requires OpenCode 1.14.19+ or 2.0.18+ on the same machine and user profile that run the client.
+
+For T3 Code, enable OpenCode once in **Settings > Providers**, then refresh provider status. T3 Code does not expose a supported setting for another program to toggle that provider. The script prepares its OpenCode config but cannot enable the UI switch. If T3 Code runs on another machine, run setup in that server environment.
+
 `API ready` means the Direct bridge is listening. `9Router ready` means provider registration completed. Neither message proves that inference works. Query the model list and send one chat request to verify the account and model.
 
 ## Direct API
@@ -161,12 +174,12 @@ Open `AUTH_URL` on the laptop and approve the login. Use the same callback port 
 
 ## Client configuration
 
-OpenAI-compatible clients use the Direct base URL, a Bearer bridge key, and a model ID from `GET /v1/models`. UI provider names may add a prefix that is not sent to the bridge. Examples for OpenCode 1.x and 2.x are in `examples/`; client-specific notes are in [Client configuration](docs/clients.md). Paradev and T3 Code UI flows are documented as unverified.
+OpenAI-compatible clients use the Direct base URL, a Bearer bridge key, and a model ID from `GET /v1/models`. UI provider names may add a prefix that is not sent to the bridge. The setup script can add the provider to OpenCode's global config and prepare the config used by T3 Code. See [Client configuration](docs/clients.md) for the one-time T3 Code provider toggle and manual setup options.
 
 ## Security
 
 - The bridge binds to `127.0.0.1` by default. Do not expose it on a public interface.
-- The bridge key, device token, 9Router client key, and dashboard password are separate credentials.
+- The bridge key, device token, 9Router client key, and dashboard password are separate credentials. For OpenCode through 9Router, the script asks for the client key without echoing it and stores it separately at `~/.mlai/9router-client-api-key`.
 - Keep the `~/.mlai` state directory private. On Windows, the connector does not inspect or change filesystem ACLs; protect the user profile with the permissions appropriate for your machine.
 - Do not paste device tokens, bridge keys, passwords, approval URLs, or callback URLs into chat or public issues.
 - Revoke unused device sessions through the provider account controls.
@@ -175,7 +188,7 @@ See [Security](docs/security.md), [OAuth flow](docs/oauth-flow.md), and [HTTP pr
 
 ## Testing status
 
-On the preceding revision, 114 automated tests passed with no skips using a simulated ML AI issuer and 9Router dashboard. They did not use live credentials or prove live inference. This update changes launcher defaults and documentation; the suite has not been rerun for these changes. The current Windows launcher changes have received a static review, but have not been verified on native Windows. The Paradev and T3 Code UI flows have not been tested directly.
+On an earlier revision, 114 automated tests passed with no skips using a simulated ML AI issuer and 9Router dashboard. They did not use live credentials or prove live inference. The new OpenCode config writer and its Windows launcher options have not been exercised on native Windows or in the OpenCode and T3 Code UIs. No live account, 9Router client key, or inference request was used for this change.
 
 ## Documentation
 

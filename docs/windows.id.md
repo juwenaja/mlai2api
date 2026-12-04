@@ -34,7 +34,7 @@ Untuk memeriksa persyaratan tanpa memasang runtime, membuka browser, atau menuli
 .\setup-windows.bat --check
 ```
 
-`--check --router` juga memeriksa dashboard router lokal. Opsi yang didukung: `--direct`, `--router`, `--check [--direct|--router]`, dan `--help`.
+`--check --router` juga memeriksa dashboard router lokal. Tambahkan `--opencode` atau `--t3code` untuk menyiapkan config global OpenCode. Contoh: `setup-windows.bat --router --t3code`. Opsi `--check` dapat digabung dengan flag tersebut dan tidak menulis config klien.
 
 ## Pemasangan runtime
 

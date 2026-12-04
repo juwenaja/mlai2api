@@ -87,6 +87,19 @@ Tanpa argumen, launcher Windows memulai mode Direct. Untuk menggunakan instance 
 3. Konektor memverifikasi akun melalui issuer lalu menyimpan token perangkat di direktori state privat.
 4. Bridge berjalan di foreground. Tekan `Ctrl+C` untuk menghentikannya. Pemakaian berikutnya menggunakan sesi tersimpan; gunakan `--login` untuk meminta otorisasi baru.
 
+### Konfigurasi OpenCode atau T3 Code
+
+Tambahkan `--opencode` untuk menulis model yang tersedia ke konfigurasi global OpenCode. Gunakan `--t3code` untuk menyiapkan konfigurasi yang sama bagi provider OpenCode di T3 Code:
+
+```sh
+bash setup.sh --opencode
+bash setup.sh --mode router --t3code
+```
+
+Di Windows, gunakan `setup-windows.bat --opencode` atau `setup-windows.bat --router --t3code`. Mode router tetap memerlukan instance 9Router milik Anda yang sudah berjalan. Skrip tidak memasang atau memperbarui OpenCode. OpenCode 1.14.19+ atau 2.0.18+ harus tersedia di mesin dan profil pengguna yang menjalankan klien.
+
+Untuk T3 Code, aktifkan OpenCode sekali di **Settings > Providers**, lalu segarkan status provider. T3 Code tidak menyediakan pengaturan yang didukung untuk mengaktifkan provider UI dari program lain. Skrip menyiapkan konfigurasi OpenCode, tetapi tidak dapat mengaktifkan toggle tersebut. Jika T3 Code berjalan di mesin lain, jalankan setup di environment server itu.
+
 `API ready` berarti bridge Direct sedang mendengarkan. `9Router ready` berarti registrasi provider selesai. Keduanya belum membuktikan inference berhasil. Daftarkan model, lalu kirim satu request chat untuk memverifikasi akun dan model.
 
 ## API Direct
@@ -167,12 +180,12 @@ Buka `AUTH_URL` di laptop dan setujui login. Gunakan port callback yang sama pad
 
 ## Konfigurasi klien
 
-Klien OpenAI-compatible memakai base URL Direct, Bearer key dari bridge, dan ID model dari `GET /v1/models`. Label provider pada UI dapat menambahkan prefix yang tidak dikirim ke bridge. Contoh OpenCode 1.x dan 2.x tersedia di folder `examples/`. Lihat [panduan klien](docs/clients.id.md). Alur UI Paradev dan T3 Code belum diuji langsung.
+Klien OpenAI-compatible memakai base URL Direct, Bearer key dari bridge, dan ID model dari `GET /v1/models`. Label provider pada UI dapat menambahkan prefix yang tidak dikirim ke bridge. Setup dapat menambahkan provider ke konfigurasi global OpenCode dan menyiapkan konfigurasi yang dipakai T3 Code. Lihat [panduan klien](docs/clients.id.md) untuk toggle T3 Code yang masih perlu dilakukan sekali dan cara konfigurasi manual.
 
 ## Keamanan
 
 - Bridge bind ke `127.0.0.1` secara default. Jangan mengeksposnya ke antarmuka publik.
-- Key bridge, token perangkat, key klien 9Router, dan password dashboard adalah kredensial yang berbeda.
+- Key bridge, token perangkat, key klien 9Router, dan password dashboard adalah kredensial yang berbeda. Untuk OpenCode melalui 9Router, skrip meminta key klien tanpa menampilkannya lalu menyimpannya terpisah di `~/.mlai/9router-client-api-key`.
 - Lindungi direktori state `~/.mlai`. Di Windows, konektor tidak memeriksa atau mengubah ACL filesystem; amankan profil pengguna dengan izin Windows yang sesuai.
 - Jangan tempel token perangkat, key bridge, password, URL persetujuan, atau URL callback ke chat maupun issue publik.
 - Cabut sesi perangkat yang tidak digunakan lagi melalui kontrol akun penyedia.
@@ -181,7 +194,7 @@ Baca [Keamanan](docs/security.id.md), [Alur OAuth](docs/oauth-flow.id.md), dan [
 
 ## Status verifikasi
 
-Pada revisi sebelumnya, 114 tes otomatis lulus tanpa skip dengan issuer ML AI dan dashboard 9Router simulasi. Tes tersebut tidak memakai kredensial live dan tidak membuktikan inference live. Pembaruan ini mengubah default launcher dan dokumentasi; suite belum dijalankan ulang untuk perubahan tersebut. Perubahan launcher Windows saat ini telah ditinjau secara statis, tetapi belum diverifikasi pada Windows asli. Login maupun inference dengan akun ML AI live belum diuji. Alur UI Paradev dan T3 Code juga belum diuji langsung.
+Pada revisi lebih awal, 114 tes otomatis lulus tanpa skip dengan issuer ML AI dan dashboard 9Router simulasi. Tes tersebut tidak memakai kredensial live dan tidak membuktikan inference live. Penulis konfigurasi OpenCode dan opsi launcher Windows yang baru belum dicoba di Windows asli maupun melalui UI OpenCode dan T3 Code. Perubahan ini tidak memakai akun live, key klien 9Router, atau request inference.
 
 ## Dokumentasi
 

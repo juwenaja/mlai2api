@@ -33,8 +33,10 @@ import connect  # noqa: E402
 import console_ui  # noqa: E402
 import raw_oauth  # noqa: E402
 import router_api  # noqa: E402
+import client_config  # noqa: E402
 from raw_oauth import OAuthError  # noqa: E402
 from router_api import RouterError  # noqa: E402
+from client_config import ConfigError  # noqa: E402
 
 NODE_VERSION = '24.23.0'
 NODE_SHA256 = {
@@ -319,6 +321,16 @@ def _plan(args, root):
             if not args.check:
                 raise FirstRunError(msg)
             lines.append(msg)
+    if args.opencode or args.t3code:
+        client_plan = client_config.prepare(
+            args, Path(os.path.expanduser(args.state_dir)), allow_prompt=False,
+            require_router_key=args.check,
+        )
+        lines.append('OpenCode CLI: %s.%s.%s' % client_plan['version'])
+        suffix = ' (check only; no client file changed)' if args.check else ''
+        lines.append('OpenCode config: %s%s' % (client_plan['path'], suffix))
+        if args.t3code:
+            lines.append('T3 Code: enable OpenCode in Settings > Providers, then refresh provider status')
     if root.exists() or root.is_symlink():
         raw_oauth.ensure_private_dir(root)
     check_cache_path(root, root / 'node')
@@ -363,7 +375,7 @@ def orchestrate(args, *, root=None, transport=None, node_sha256=None):
         return _orchestrate(args, root, transport, node_sha256)
     except (connect.Terminate, KeyboardInterrupt):
         return 0
-    except (FirstRunError, connect.ConnectError, OAuthError, RouterError) as exc:
+    except (FirstRunError, connect.ConnectError, OAuthError, RouterError, ConfigError) as exc:
         console_ui.error(exc, prefix='Galat:')
         return 1
     except OSError as exc:

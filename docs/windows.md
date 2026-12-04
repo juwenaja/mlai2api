@@ -34,7 +34,7 @@ To inspect prerequisites without installing runtimes, opening a browser, or writ
 .\setup-windows.bat --check
 ```
 
-`--check --router` also checks the local router dashboard. The supported options are `--direct`, `--router`, `--check [--direct|--router]`, and `--help`.
+`--check --router` also checks the local router dashboard. Add `--opencode` or `--t3code` to prepare the global OpenCode provider config. For example, `setup-windows.bat --router --t3code`. The check flag can be combined with these options and does not write client config.
 
 ## Runtime installation
 

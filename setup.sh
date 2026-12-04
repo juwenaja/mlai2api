@@ -28,6 +28,8 @@ Skrip ini TIDAK memasang atau menjalankan 9Router.
   --no-open          jangan buka browser; cetak AUTH_URL (untuk SSH, pakai bersama --callback-port)
   --callback-port N  port callback tetap (untuk tunnel SSH)
   --router-url URL   alamat dashboard 9Router (hanya mode router)
+  --opencode         tulis provider ke konfigurasi global OpenCode
+  --t3code           siapkan provider OpenCode untuk T3 Code
   --help             tampilkan bantuan ini
 
 Opsi konektor lain (--prefix, --port, --state-dir, --login, --reuse-auth, ...) diteruskan apa adanya.

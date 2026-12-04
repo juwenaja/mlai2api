@@ -35,9 +35,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import raw_oauth  # noqa: E402
 import router_api  # noqa: E402
 import console_ui  # noqa: E402
+import client_config  # noqa: E402
 from console_ui import Spinner  # noqa: E402
 from raw_oauth import OAuthError  # noqa: E402
 from router_api import RouterError  # noqa: E402
+from client_config import ConfigError  # noqa: E402
 
 IS_WINDOWS = sys.platform == "win32"
 msvcrt = None
@@ -146,6 +148,10 @@ def build_parser():
     ap.add_argument("--callback-port", type=port_arg(1), default=0)
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--expected-email", help="require this exact email during account verification")
+    ap.add_argument("--opencode", action="store_true",
+                    help="add the bridge or 9Router provider to the global OpenCode config")
+    ap.add_argument("--t3code", action="store_true",
+                    help="also prepare that OpenCode config for T3 Code")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--login", action="store_true", help="force a fresh browser login")
     mode.add_argument("--reuse-auth", action="store_true", help="never prompt or open a browser")
@@ -360,6 +366,7 @@ def run(args, *, node_bin=None):
             client = router_api.RouterClient(args.router_url, allow_prompt=not args.reuse_auth)
             router_api.plan(client.snapshot(), args.prefix, advertise)
         probe_free(hosts, args.port)
+        client_plan = client_config.prepare(args, state)
         auth_path = resolve_auth(args, state, base)
         key = load_or_create_key(state)
         nonce = secrets.token_hex(16)
@@ -380,6 +387,7 @@ def run(args, *, node_bin=None):
                 progress.stop("9Router registration failed", success=False)
                 raise
             progress.stop("9Router registration complete", success=True)
+            _configure_clients(args, client_plan, state, args.port, args.router_url, args.prefix, model_ids)
             console_ui.banner("Bridge ready", "Router mode")
             console_ui.success_line("Local bridge: http://127.0.0.1:%d/v1" % args.port)
             console_ui.success_line("9Router ready: %s/%s" % (args.prefix, model_ids[0]))
@@ -388,6 +396,7 @@ def run(args, *, node_bin=None):
             console_ui.detail("Stop", "Press Ctrl+C")
         else:
             endpoint = "http://127.0.0.1:%d/v1" % args.port
+            _configure_clients(args, client_plan, state, args.port, args.router_url, args.prefix, model_ids)
             console_ui.banner("Bridge ready", "Direct mode")
             console_ui.success_line("API ready: " + endpoint)
             console_ui.success_line("Model: %s; API key file: %s" % (model_ids[0], state / "bridge-api-key"))
@@ -407,12 +416,36 @@ def run(args, *, node_bin=None):
         os.close(lock_fd)
 
 
+def _configure_clients(args, plan, state, bridge_port, router_url, prefix, model_ids):
+    if plan is None:
+        return
+    progress = Spinner("Writing the global OpenCode provider config").start()
+    try:
+        path, changed, model_names = client_config.install(
+            plan, mode=args.mode, bridge_port=bridge_port,
+            router_url=router_api.normalize_router_url(router_url) if args.mode == "router" else router_url,
+            prefix=prefix, model_ids=model_ids,
+        )
+    except ConfigError as exc:
+        progress.stop("OpenCode config was not updated", success=False)
+        console_ui.error(exc)
+        console_ui.info("The bridge will keep running. Fix the config issue, then rerun setup.")
+        return
+    progress.stop("OpenCode provider config updated" if changed else "OpenCode provider config is current", success=True)
+    console_ui.detail("OpenCode config", path)
+    console_ui.detail("Models added", len(model_names))
+    if args.mode == "router":
+        console_ui.detail("9Router client key", Path(state) / "9router-client-api-key")
+    if plan["t3code"]:
+        console_ui.info("T3 Code: enable OpenCode in Settings > Providers, then refresh provider status.")
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     install_termination_handler()
     try:
         return run(args)
-    except (ConnectError, OAuthError, RouterError) as exc:
+    except (ConnectError, OAuthError, RouterError, ConfigError) as exc:
         console_ui.error(exc)
         return 1
     except OSError as exc:

@@ -35,6 +35,7 @@ Pulihkan akses akun melalui alur resmi ML.AI sebelum memasang token pengganti ya
 ## Key dan file state
 
 - Key bridge berisi 32 byte acak. Konektor menyimpannya di `bridge-api-key` dengan mode POSIX `0600` dan hanya mencetak lokasinya. Hapus file untuk membuat key pengganti; konfigurasi klien harus diperbarui.
+- Config OpenCode menunjuk ke file key bridge. Pada mode router, key klien 9Router disimpan terpisah sebagai `9router-client-api-key`; konektor tidak menampilkan isinya. Password dashboard tidak digunakan sebagai key inference.
 - Gunakan `--state-dir` terpisah untuk setiap akun yang diotorisasi. Jangan menyalin file state antar akun.
 - Cabut sesi perangkat yang sudah tidak digunakan melalui kontrol penyedia. Jangan menempelkan token, key, URL persetujuan, atau output `whoami` pada issue publik maupun chat.
 - Pada POSIX, direktori state harus dimiliki pengguna saat ini dan bermode `0700`; konektor menolak izin yang lebih terbuka. Pada Windows, state harus berada di bawah profil pengguna yang sudah di-resolve. Konektor menolak reparse point atau symlink pada direktori state, file auth, key bridge, dan lock. Konektor tidak memeriksa atau mengubah ACL Windows dan tidak mendeteksi profil yang diarahkan ke penyimpanan jaringan. Atur ACL profil untuk membatasi akses.

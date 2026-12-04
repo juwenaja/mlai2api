@@ -19,7 +19,7 @@ PUBLIC_FILES = (
     'examples/opencode-v1.json', 'examples/opencode-v2.json',
     'references/catalog.json', 'systemd/env.example', 'systemd/mlai-gateway-bridge.service',
     'scripts/export-public.py',
-    'scripts/9router-inject.py', 'scripts/connect.py', 'scripts/console_ui.py', 'scripts/mlai-bridge.mjs',
+    'scripts/9router-inject.py', 'scripts/client_config.py', 'scripts/connect.py', 'scripts/console_ui.py', 'scripts/mlai-bridge.mjs',
     'scripts/mlai-login.mjs', 'scripts/mlai-login.py', 'scripts/mlai-whoami.mjs',
     'scripts/raw_oauth.py', 'scripts/router_api.py', 'scripts/switch-account.sh',
     'setup.sh', 'setup-windows.bat', 'scripts/first_run.py', 'tests/test_first_run.py',
